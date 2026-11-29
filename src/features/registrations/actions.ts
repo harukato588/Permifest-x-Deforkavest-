@@ -1,6 +1,6 @@
 'use server';
 
-import { createClient as createServerSupabase } from '@/lib/supabase/server';
+import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireUser, requirePermission } from '@/lib/auth/session';
 import {
@@ -274,25 +274,40 @@ export async function submitPaymentProofAction(
       return { success: false, error: 'Path bukti pembayaran tidak valid.' };
     }
 
-    const supabase = await createServerSupabase();
+    const admin = createAdminClient();
 
-    // Pastikan registrasi milik user ini
-    const { data: reg, error: regErr } = await supabase
+    // Pastikan registrasi milik user ini atau tim user ini
+    const { data: reg, error: regErr } = await admin
       .from('registrations')
-      .select('id, user_id, status')
+      .select('id, user_id, team_id, status')
       .eq('id', registration_id)
-      .eq('user_id', user.id)
       .maybeSingle();
 
     if (regErr || !reg) {
       return { success: false, error: 'Pendaftaran tidak ditemukan.' };
     }
+
+    let hasAccess = reg.user_id === user.id;
+    if (!hasAccess && reg.team_id) {
+      const { data: member } = await admin
+        .from('team_members')
+        .select('id')
+        .eq('team_id', reg.team_id)
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (member) hasAccess = true;
+    }
+
+    if (!hasAccess) {
+      return { success: false, error: 'Anda tidak memiliki akses ke pendaftaran ini.' };
+    }
+
     if (reg.status === 'registered') {
       return { success: false, error: 'Pembayaran sudah diverifikasi.' };
     }
 
     // Update payment
-    const { error: payErr } = await supabase
+    const { error: payErr } = await admin
       .from('payments')
       .update({
         proof_path,
@@ -304,6 +319,10 @@ export async function submitPaymentProofAction(
     if (payErr) {
       return { success: false, error: `Gagal menyimpan bukti pembayaran: ${payErr.message}` };
     }
+
+    revalidatePath('/dashboard/peserta/pembayaran');
+    revalidatePath('/dashboard/peserta');
+    revalidatePath('/dashboard/admin/pembayaran');
 
     return { success: true };
   } catch (err: unknown) {
@@ -388,6 +407,10 @@ export async function verifyPaymentAction(raw: VerifyPaymentInput): Promise<Acti
       entity_id: payment_id,
       details: { registration_id: payment.registration_id, action, reject_reason },
     });
+
+    revalidatePath('/dashboard/admin/pembayaran');
+    revalidatePath('/dashboard/peserta/pembayaran');
+    revalidatePath('/dashboard/peserta');
 
     return { success: true };
   } catch (err: unknown) {
