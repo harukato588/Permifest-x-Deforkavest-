@@ -1,6 +1,5 @@
 import 'server-only';
 
-import { createClient as createServerSupabase } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireUser, requirePermission } from '@/lib/auth/session';
 
@@ -31,7 +30,7 @@ export interface SubmissionRow extends Record<string, unknown> {
  */
 export async function getMySubmissionsQuery(): Promise<SubmissionRow[]> {
   const user = await requireUser();
-  const supabase = await createServerSupabase();
+  const supabase = createAdminClient();
 
   const { data, error } = await supabase
     .from('submissions')
