@@ -249,20 +249,6 @@ export const MOCK_PARTNERS: import('./types').Partner[] = [
 
 export const MOCK_GUIDEBOOKS: Guidebook[] = [
   {
-    id: 'guidebook-general',
-    title: 'Buku Panduan Teknis Umum Permifest x Deforkafest 2026',
-    category: 'general',
-    file_url: '/docs/guidebook-permifest-2026.pdf',
-    file_name: 'Guidebook_Umum_Permifest_Deforkafest_2026.pdf',
-    file_size_bytes: 3450000,
-    version: 'v2.1',
-    description: 'Panduan induk perlombaan memuat regulasi umum, tata tertib, jadwal timeline lengkap, alur verifikasi berkas, dan ketentuan hak cipta.',
-    release_notes: 'Pembaruan jadwal penutupan gelombang 1 dan rincian alur invite code tim.',
-    is_published: true,
-    created_at: '2026-11-01T08:00:00Z',
-    updated_at: '2026-11-20T10:00:00Z',
-  },
-  {
     id: 'guidebook-esai',
     title: 'Guide Book National Student Essay Competition (NSEC) 2026',
     category: 'esai',

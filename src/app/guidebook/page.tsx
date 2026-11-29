@@ -32,9 +32,11 @@ export default function PublicGuidebookPage() {
   const [activeCategory, setActiveCategory] = useState<'all' | GuidebookCategory>('all');
   const [readingGuidebook, setReadingGuidebook] = useState<Guidebook | null>(null);
 
-  // Ambil hanya guidebook yang dipublikasikan
+  // Ambil hanya guidebook yang dipublikasikan (hanya cabang akademik aktif)
   const publishedGuidebooks = useMemo(() => {
-    return (guidebooksList || []).filter((g) => g && g.is_published);
+    return (guidebooksList || []).filter(
+      (g) => g && g.is_published && g.category !== 'general' && g.category !== 'pes' && g.category !== 'ml' && g.id !== 'guidebook-general'
+    );
   }, [guidebooksList]);
 
   // Filter berdasarkan kategori yang dipilih
@@ -107,11 +109,11 @@ export default function PublicGuidebookPage() {
           </h1>
 
           <p className="mt-3.5 text-sm sm:text-base text-[#A99FD1] leading-relaxed max-w-2xl">
-            Pelajari tata tertib perlombaan, format penulisan berkas, kriteria penilaian dewan juri, serta sistem turnamen e-sport. Dokumen dapat dibaca langsung online atau diunduh ke perangkatmu.
+            Pelajari tata tertib perlombaan, format penulisan berkas, dan kriteria penilaian dewan juri untuk setiap cabang lomba akademik. Dokumen dapat dibaca langsung online atau diunduh ke perangkatmu.
           </p>
         </div>
 
-        {/* ── Filter Kategori Tabs (Hanya Cabang Akademik & Umum) ── */}
+        {/* ── Filter Kategori Tabs (Hanya Cabang Akademik) ── */}
         <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-8 scrollbar-none select-none">
           <button
             type="button"
@@ -121,17 +123,7 @@ export default function PublicGuidebookPage() {
                 : 'bg-[#140D33] text-[#A99FD1] border-[#2E2266] hover:text-[#F5F2FF] hover:border-[#9B6BF2]'
               }`}
           >
-            Semua Dokumen ({publishedGuidebooks.filter((g) => g.category !== 'pes' && g.category !== 'ml').length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveCategory('general')}
-            className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all shrink-0 min-h-[40px] border ${activeCategory === 'general'
-                ? 'bg-[#9B6BF2] text-[#0B0720] border-[#9B6BF2] shadow-[3px_3px_0px_#0B0720]'
-                : 'bg-[#140D33] text-[#A99FD1] border-[#2E2266] hover:text-[#F5F2FF] hover:border-[#9B6BF2]'
-              }`}
-          >
-            Panduan Umum
+            Semua Dokumen ({publishedGuidebooks.length})
           </button>
           <button
             type="button"
