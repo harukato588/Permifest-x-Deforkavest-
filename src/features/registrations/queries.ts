@@ -255,9 +255,12 @@ export async function getAllPaymentsForAdmin(filters?: {
 
   return (data ?? []).map((row) => {
     const p = row as unknown as Record<string, unknown>;
-    const reg = p.registrations as Record<string, unknown> | null;
-    const comp = reg?.competitions as Record<string, unknown> | null;
-    const usr = reg?.users as Record<string, unknown> | null;
+    const rawReg = Array.isArray(p.registrations) ? p.registrations[0] : p.registrations;
+    const reg = (rawReg as Record<string, unknown> | null) ?? null;
+    const rawComp = reg?.competitions;
+    const comp = ((Array.isArray(rawComp) ? rawComp[0] : rawComp) as Record<string, unknown> | null) ?? null;
+    const rawUsr = reg?.users;
+    const usr = ((Array.isArray(rawUsr) ? rawUsr[0] : rawUsr) as Record<string, unknown> | null) ?? null;
 
     return {
       payment_id: String(p.id ?? ''),

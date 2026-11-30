@@ -8,6 +8,7 @@ import { ConfirmDialog } from '@/components/ui/modal';
 import { Drawer, DrawerHeader, DrawerTitle, DrawerDescription, DrawerContent, DrawerFooter } from '@/components/ui/drawer';
 import { DataTable, Column } from '@/components/dashboard/DataTable';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { StatCard } from '@/components/ui/stat-card';
 import { formatCurrency, formatDateShort } from '@/lib/utils';
 import { getFileDownloadUrl } from '@/lib/supabase/storage-client';
 import { verifyPaymentAction } from '@/features/registrations/actions';
@@ -25,6 +26,9 @@ import {
   FileText,
   DownloadSimple,
   WarningCircle,
+  CreditCard,
+  CurrencyCircleDollar,
+  MagnifyingGlass,
 } from '@phosphor-icons/react';
 
 interface Props {
@@ -34,6 +38,7 @@ interface Props {
 export function AdminPembayaranTable({ initialPayments }: Props) {
   const [payments, setPayments] = useState<AdminPaymentRow[]>(initialPayments);
   const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [reviewDrawer, setReviewDrawer] = useState<AdminPaymentRow | null>(null);
   const [proofSignedUrl, setProofSignedUrl] = useState<string | null>(null);
   const [loadingProof, setLoadingProof] = useState(false);
@@ -134,18 +139,38 @@ export function AdminPembayaranTable({ initialPayments }: Props) {
     }
   }, [rejectTarget, reviewDrawer]);
 
-  const filtered = payments.filter((p) =>
-    filterStatus === 'all' ? true : p.payment_status === filterStatus
-  );
+  const pendingCount = payments.filter((p) => p.payment_status === 'pending_review').length;
+  const verifiedCount = payments.filter((p) => p.payment_status === 'verified').length;
+  const rejectedCount = payments.filter((p) => p.payment_status === 'rejected').length;
+  const awaitingCount = payments.filter((p) => p.payment_status === 'awaiting_proof').length;
+  const totalVerifiedAmount = payments
+    .filter((p) => p.payment_status === 'verified')
+    .reduce((sum, p) => sum + p.amount, 0);
+
+  const filtered = payments.filter((p) => {
+    if (filterStatus !== 'all' && p.payment_status !== filterStatus) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const matchName = p.user_name.toLowerCase().includes(q);
+      const matchEmail = p.user_email.toLowerCase().includes(q);
+      const matchInst = p.user_institution?.toLowerCase().includes(q);
+      const matchComp = p.competition_name.toLowerCase().includes(q);
+      return matchName || matchEmail || matchInst || matchComp;
+    }
+    return true;
+  });
 
   const columns: Column<AdminPaymentRow>[] = [
     {
       key: 'user_name',
-      header: 'Peserta',
+      header: 'Peserta & Kontak',
       cell: (p: AdminPaymentRow) => (
         <div>
-          <p className="font-medium text-sm">{p.user_name}</p>
+          <p className="font-semibold text-sm text-foreground">{p.user_name}</p>
           <p className="text-xs text-muted-foreground font-mono">{p.user_email}</p>
+          {p.user_institution && (
+            <p className="text-xs text-muted-foreground/80 mt-0.5">{p.user_institution}</p>
+          )}
         </div>
       ),
     },
@@ -153,27 +178,27 @@ export function AdminPembayaranTable({ initialPayments }: Props) {
       key: 'competition_name',
       header: 'Kompetisi',
       cell: (p: AdminPaymentRow) => (
-        <span className="text-sm">{p.competition_name}</span>
+        <span className="text-sm font-medium">{p.competition_name}</span>
       ),
     },
     {
       key: 'amount',
-      header: 'Tagihan',
+      header: 'Nominal',
       cell: (p: AdminPaymentRow) => (
-        <span className="font-mono text-sm font-semibold">{formatCurrency(p.amount)}</span>
+        <span className="font-mono text-sm font-bold text-primary">{formatCurrency(p.amount)}</span>
       ),
     },
     {
       key: 'payment_status',
-      header: 'Status',
+      header: 'Status Pembayaran',
       cell: (p: AdminPaymentRow) => <StatusBadge status={p.payment_status} domain="payment" />,
     },
     {
       key: 'registered_at',
-      header: 'Tgl. Daftar',
+      header: 'Waktu Transaksi',
       cell: (p: AdminPaymentRow) => (
         <span className="text-xs text-muted-foreground font-mono">
-          {formatDateShort(p.registered_at)}
+          {formatDateShort(p.proof_uploaded_at || p.registered_at)}
         </span>
       ),
     },
@@ -184,11 +209,11 @@ export function AdminPembayaranTable({ initialPayments }: Props) {
         <div className="flex items-center gap-1.5">
           <Button
             size="sm"
-            variant="ghost"
+            variant="outline"
             leftIcon={<Eye size={15} />}
             onClick={() => openReviewDrawer(p)}
           >
-            Review
+            Periksa
           </Button>
           {(p.payment_status === 'pending_review') && (
             <>
@@ -218,15 +243,15 @@ export function AdminPembayaranTable({ initialPayments }: Props) {
   ];
 
   const statusFilters = [
-    { label: 'Semua', value: 'all' },
-    { label: 'Menunggu', value: 'pending_review' },
-    { label: 'Terverifikasi', value: 'verified' },
-    { label: 'Ditolak', value: 'rejected' },
-    { label: 'Belum Unggah', value: 'awaiting_proof' },
+    { label: 'Semua Status', value: 'all', count: payments.length },
+    { label: 'Perlu Review', value: 'pending_review', count: pendingCount },
+    { label: 'Terverifikasi', value: 'verified', count: verifiedCount },
+    { label: 'Ditolak', value: 'rejected', count: rejectedCount },
+    { label: 'Belum Unggah', value: 'awaiting_proof', count: awaitingCount },
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {alertSuccess && (
         <Alert variant="success" onClose={() => setAlertSuccess(null)}>
           <AlertTitle>Berhasil</AlertTitle>
@@ -240,24 +265,65 @@ export function AdminPembayaranTable({ initialPayments }: Props) {
         </Alert>
       )}
 
-      {/* Filter status */}
-      <div className="flex flex-wrap gap-2">
-        {statusFilters.map((f) => (
-          <button
-            key={f.value}
-            onClick={() => setFilterStatus(f.value)}
-            className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-              filterStatus === f.value
-                ? 'bg-primary text-primary-foreground border-primary'
-                : 'border-border text-muted-foreground hover:border-primary/50'
-            }`}
-          >
-            {f.label}
-            <span className="ml-1.5 opacity-70">
-              ({f.value === 'all' ? payments.length : payments.filter((p) => p.payment_status === f.value).length})
-            </span>
-          </button>
-        ))}
+      {/* Ringkasan Finansial */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          title="Total Transaksi"
+          value={payments.length}
+          icon={<CreditCard className="w-5 h-5 text-primary" weight="bold" />}
+          description="Semua tagihan terdaftar"
+        />
+        <StatCard
+          title="Perlu Review"
+          value={pendingCount}
+          icon={<Clock className="w-5 h-5 text-amber-500" weight="bold" />}
+          description="Menunggu verifikasi bukti"
+        />
+        <StatCard
+          title="Terverifikasi"
+          value={verifiedCount}
+          icon={<CheckCircle className="w-5 h-5 text-emerald-500" weight="bold" />}
+          description="Pembayaran sah & lunas"
+        />
+        <StatCard
+          title="Total Dana Masuk"
+          value={totalVerifiedAmount > 0 ? formatCurrency(totalVerifiedAmount) : 'Rp 0'}
+          icon={<CurrencyCircleDollar className="w-5 h-5 text-primary" weight="bold" />}
+          description="Kas pembayaran disetujui"
+        />
+      </div>
+
+      {/* Filter status & Pencarian */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-4 rounded-xl bg-card border border-border">
+        {/* Filter status tabs */}
+        <div className="flex flex-wrap items-center gap-2">
+          {statusFilters.map((f) => (
+            <button
+              key={f.value}
+              type="button"
+              onClick={() => setFilterStatus(f.value)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+                filterStatus === f.value
+                  ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                  : 'bg-muted/30 border-border text-muted-foreground hover:text-foreground hover:border-primary/50'
+              }`}
+            >
+              {f.label} ({f.count})
+            </button>
+          ))}
+        </div>
+
+        {/* Kotak pencarian */}
+        <div className="relative min-w-[220px]">
+          <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={15} />
+          <input
+            type="text"
+            placeholder="Cari peserta, email, kampus..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-muted/40 border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary transition-colors"
+          />
+        </div>
       </div>
 
       {/* Tabel */}
