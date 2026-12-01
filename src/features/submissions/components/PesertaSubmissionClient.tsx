@@ -154,11 +154,12 @@ export function PesertaSubmissionClient({ initialRegistrations, initialSubmissio
     try {
       let finalStoragePath: string | undefined = undefined;
 
-      if (!isFigmaRequired) {
-        if (!selectedFile) {
-          throw new Error('Silakan pilih berkas dokumen karya (PDF, DOCX, atau ZIP) terlebih dahulu.');
-        }
+      // Unggah berkas ke bucket submissions jika bukan lomba link, atau jika peserta melampirkan dokumen penjelasan prototipe
+      if (!isFigmaRequired && !selectedFile) {
+        throw new Error('Silakan pilih berkas dokumen karya (PDF, DOCX, atau ZIP) terlebih dahulu.');
+      }
 
+      if (selectedFile) {
         setUploadProgress(15);
         const uploadRes = await uploadFileDirectly(selectedFile, {
           bucket: 'submissions',
@@ -180,10 +181,10 @@ export function PesertaSubmissionClient({ initialRegistrations, initialSubmissio
         registration_id: activeRegId,
         stage_id: activeStageId,
         kind: isFigmaRequired ? 'link' : 'file',
-        storage_path: isFigmaRequired ? undefined : finalStoragePath,
-        original_filename: isFigmaRequired ? undefined : finalOriginalName,
-        mime: selectedFile?.type || undefined,
-        size_bytes: selectedFile?.size || undefined,
+        storage_path: finalStoragePath,
+        original_filename: finalStoragePath ? finalOriginalName : undefined,
+        mime: finalStoragePath ? selectedFile?.type || undefined : undefined,
+        size_bytes: finalStoragePath ? selectedFile?.size || undefined : undefined,
         link_url: isFigmaRequired ? figmaLink.trim() : undefined,
         notes: notes.trim() || undefined,
       });
@@ -200,10 +201,10 @@ export function PesertaSubmissionClient({ initialRegistrations, initialSubmissio
         version: subRes.data.version,
         is_latest: true,
         kind: isFigmaRequired ? 'link' : 'file',
-        storage_path: isFigmaRequired ? null : (finalStoragePath ?? null),
-        original_filename: isFigmaRequired ? null : (finalOriginalName ?? null),
-        mime: selectedFile?.type || null,
-        size_bytes: selectedFile?.size || null,
+        storage_path: finalStoragePath ?? null,
+        original_filename: finalStoragePath ? (finalOriginalName ?? null) : null,
+        mime: finalStoragePath ? selectedFile?.type || null : null,
+        size_bytes: finalStoragePath ? selectedFile?.size || null : null,
         link_url: isFigmaRequired ? figmaLink.trim() : null,
         notes: notes.trim() || null,
         submitted_at: new Date().toISOString(),
@@ -288,7 +289,7 @@ export function PesertaSubmissionClient({ initialRegistrations, initialSubmissio
                     Format Pengumpulan:{' '}
                     <strong className="text-foreground">
                       {isFigmaSubmission(reg)
-                        ? 'Tautan Desain Figma (Public Viewable)'
+                        ? 'Tautan Desain Figma + Dokumen Penjelasan Prototipe (PDF/DOCX)'
                         : `${(comp?.submission_config?.accepts || ['pdf', 'docx']).join(', ').toUpperCase()} (Maks. ${comp?.submission_config?.max_mb || 25} MB)`}
                     </strong>
                   </p>
@@ -484,15 +485,38 @@ export function PesertaSubmissionClient({ initialRegistrations, initialSubmissio
             </Alert>
           )}
           {isFigmaRequired ? (
-            <Input
-              label="Tautan Berkas Figma (Public Viewable)"
-              type="url"
-              required
-              placeholder="https://www.figma.com/design/..."
-              value={figmaLink}
-              onChange={(e) => setFigmaLink(e.target.value)}
-              helperText="Pastikan akses proyek Figma disetel ke 'Anyone with the link can view' dan gunakan domain figma.com."
-            />
+            <>
+              <Input
+                label="Tautan Berkas Figma (Public Viewable)"
+                type="url"
+                required
+                placeholder="https://www.figma.com/design/..."
+                value={figmaLink}
+                onChange={(e) => setFigmaLink(e.target.value)}
+                helperText="Pastikan akses proyek Figma disetel ke 'Anyone with the link can view' dan gunakan domain figma.com."
+              />
+
+              <div>
+                <label className="block text-xs font-medium text-foreground mb-1.5">
+                  Dokumen Penjelasan Prototipe / Case Study (PDF, DOCX, maks. {maxFileSizeMb} MB)
+                </label>
+                <input
+                  type="file"
+                  accept=".pdf,.docx,.zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/zip,application/x-zip-compressed"
+                  onChange={handleFileChange}
+                  disabled={submitting}
+                  className="w-full text-xs text-foreground file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary file:text-primary-foreground hover:file:opacity-90 cursor-pointer disabled:opacity-50"
+                />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Unggah dokumen penjelasan alur, fitur, atau studi kasus prototipe UI/UX kamu.
+                </p>
+                {selectedFile && (
+                  <p className="text-[11px] text-primary mt-1 font-medium">
+                    Dipilih: {selectedFile.name} ({(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)
+                  </p>
+                )}
+              </div>
+            </>
           ) : (
             <>
               <div>

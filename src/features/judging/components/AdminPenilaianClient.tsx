@@ -448,21 +448,28 @@ export function AdminPenilaianClient({ initialData }: Props) {
                         </div>
                       )}
 
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        isLoading={downloadingId === sub.id}
-                        leftIcon={
-                          sub.kind === 'link' ? (
-                            <ArrowSquareOut className="w-4 h-4" />
-                          ) : (
-                            <DownloadSimple className="w-4 h-4" />
-                          )
-                        }
-                        onClick={() => handleOpenFile(sub)}
-                      >
-                        {sub.kind === 'link' ? 'Buka Figma' : 'Lihat Karya'}
-                      </Button>
+                      {sub.link_url && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          leftIcon={<ArrowSquareOut className="w-4 h-4" />}
+                          onClick={() => window.open(sub.link_url!, '_blank', 'noopener,noreferrer')}
+                        >
+                          Buka Figma
+                        </Button>
+                      )}
+
+                      {sub.storage_path && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          isLoading={downloadingId === sub.id}
+                          leftIcon={<DownloadSimple className="w-4 h-4" />}
+                          onClick={() => handleOpenFile({ ...sub, kind: 'file' })}
+                        >
+                          Unduh Dokumen
+                        </Button>
+                      )}
 
                       <Button
                         size="sm"

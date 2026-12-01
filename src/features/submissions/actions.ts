@@ -119,7 +119,7 @@ export async function submitWorkAction(raw: SubmitWorkInput): Promise<ActionResu
     }
 
     // 3b. Validasi integritas path berkas atau host tautan Figma
-    if (kind === 'file' && storage_path) {
+    if (storage_path) {
       const expectedPrefix = `${stage.competition_id}/${registration_id}/`;
       if (storage_path.includes('..') || !storage_path.startsWith(expectedPrefix)) {
         return {
@@ -183,10 +183,10 @@ export async function submitWorkAction(raw: SubmitWorkInput): Promise<ActionResu
         version: newVersion,
         is_latest: true,
         kind,
-        storage_path: kind === 'file' ? storage_path : null,
-        original_filename: kind === 'file' ? original_filename : null,
-        mime: kind === 'file' ? mime : null,
-        size_bytes: kind === 'file' ? size_bytes : null,
+        storage_path: storage_path || null,
+        original_filename: original_filename || null,
+        mime: mime || null,
+        size_bytes: size_bytes ?? null,
         link_url: kind === 'link' ? link_url : null,
         additional_files: notes ? [{ type: 'notes', content: notes }] : [],
         submitted_at: now.toISOString(),
