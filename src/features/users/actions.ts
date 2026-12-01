@@ -790,11 +790,28 @@ export async function deleteUserAsAdminAction(rawInput: unknown) {
     }
   }
 
+  // Cek apakah user pernah melakukan koreksi darurat skor (audit trail append-only)
+  const { count: scoreChangeCount } = await admin
+    .from('score_changes')
+    .select('id', { count: 'exact', head: true })
+    .eq('changed_by', parsed.data.userId);
+
+  if ((scoreChangeCount ?? 0) > 0) {
+    return {
+      success: false,
+      error: 'Akun ini memiliki catatan koreksi nilai audit permanen dan tidak dapat dihapus.',
+    };
+  }
+
+  // Hapus pendaftaran & tim yang diketuai user agar constraint ON DELETE RESTRICT pada teams.captain_id tidak memblokir penghapusan
+  await admin.from('registrations').delete().eq('user_id', parsed.data.userId);
+  await admin.from('teams').delete().eq('captain_id', parsed.data.userId);
+
   const { error: deleteError } = await admin.auth.admin.deleteUser(parsed.data.userId);
   if (deleteError) {
     return {
       success: false,
-      error: 'Akun gagal dihapus karena masih memiliki data terkait (pendaftaran/penilaian).',
+      error: `Akun gagal dihapus: ${deleteError.message}`,
     };
   }
 
