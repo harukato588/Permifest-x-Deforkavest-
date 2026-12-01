@@ -113,9 +113,9 @@ export function HeroSection() {
                 alt="Ilustrasi Resmi Permifest x Deforkafest 2026"
                 width={640}
                 height={640}
-                loading="lazy"
-
-                className="w-full h-auto max-h-[520px] lg:max-h-[580px] object-contain drop-shadow-[0_24px_48px_rgba(0,0,0,0.6)] select-none pointer-events-none"
+                priority
+                sizes="(max-width: 1024px) 100vw, 620px"
+                className="w-full h-auto max-h-[520px] lg:max-h-[580px] object-contain select-none pointer-events-none"
               />
             </div>
           </div>

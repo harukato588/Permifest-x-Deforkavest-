@@ -56,8 +56,8 @@ export function Navbar({ activePage }: NavbarProps) {
   return (
     <>
       {/* Navbar Atas */}
-      <header className="sticky top-0 z-40 w-full border-b border-border bg-background/85 shadow-sm backdrop-blur-xl md:fixed md:inset-x-0 md:top-4 md:border-0 md:bg-transparent md:px-4 md:shadow-none">
-        <div className="max-w-7xl mx-auto min-h-14 md:min-h-16 md:flex-wrap md:gap-x-3 md:gap-y-2 md:py-2 lg:flex-nowrap lg:py-0 md:rounded-full md:border md:border-border md:bg-background/75 md:shadow-md md:backdrop-blur-md px-4 sm:px-5 flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-40 w-full border-b border-border bg-background/95 shadow-sm md:fixed md:inset-x-0 md:top-4 md:border-0 md:bg-transparent md:px-4 md:shadow-none">
+        <div className="max-w-7xl mx-auto min-h-14 md:min-h-16 md:flex-wrap md:gap-x-3 md:gap-y-2 md:py-2 lg:flex-nowrap lg:py-0 md:rounded-full md:border md:border-border md:bg-background/95 md:shadow-md px-4 sm:px-5 flex items-center justify-between gap-2">
           <Link
             href="/"
             className="flex shrink-0 translate-y-[1px] items-center gap-0.5 sm:gap-1 font-[family-name:var(--font-bricolage)] font-extrabold text-sm sm:text-base md:order-1 md:text-xl text-foreground tracking-tight hover:opacity-85 transition-opacity select-none whitespace-nowrap"

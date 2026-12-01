@@ -96,7 +96,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`dark ${bricolage.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}
     >
       <head>
-        <Script src="/button.js" strategy="afterInteractive" />
+        <Script src="/button.js" strategy="lazyOnload" />
       </head>
       <body className="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
         <a href="#main-content" className="skip-link">
