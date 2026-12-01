@@ -50,9 +50,9 @@ export default function AdminSubmissionPage() {
           registration: {
             id: r.registration_id,
             user_id: '',
-            competition_id: '',
+            competition_id: r.competition_id || '',
             competition: {
-              id: '',
+              id: r.competition_id || '',
               name: r.competition_name || '',
               slug: r.competition_slug || '',
             } as unknown as NonNullable<Submission['registration']>['competition'],
@@ -60,6 +60,7 @@ export default function AdminSubmissionPage() {
               id: '',
               full_name: r.participant_name || '',
               email: r.participant_email || '',
+              institution: r.participant_institution || '',
               role: 'peserta',
               email_verified: true,
             },
@@ -70,7 +71,7 @@ export default function AdminSubmissionPage() {
           stage_id: r.stage_id,
           stage: {
             id: r.stage_id,
-            competition_id: '',
+            competition_id: r.competition_id || '',
             name: r.stage_name || '',
             slug: '',
             stage_order: 1,
@@ -88,12 +89,27 @@ export default function AdminSubmissionPage() {
         }));
         setLiveSubmissions(mapped);
       })
-      .catch((err) => {
-        console.error('Failed to load live submissions:', err);
+      .catch(() => {
+        // Error ditangani secara silent di client state agar UI tetap responsif
       });
   }, []);
 
   const currentSubmissions = isSupabaseLive() ? liveSubmissions : submissions;
+
+  const competitionOptions = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of currentSubmissions) {
+      const cid = s.registration?.competition_id;
+      const cname = s.registration?.competition?.name;
+      if (cid && cname) map.set(cid, cname);
+    }
+    if (map.size === 0) {
+      for (const c of competitions.filter((item) => item.type === 'academic')) {
+        map.set(c.id, c.name);
+      }
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [currentSubmissions, competitions]);
 
   const filteredSubmissions = currentSubmissions.filter((s) => {
     if (compFilter === 'all') return true;
@@ -275,13 +291,11 @@ export default function AdminSubmissionPage() {
               className="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 h-9 text-xs text-[var(--foreground)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
             >
               <option value="all">Semua Cabang Akademik</option>
-              {competitions
-                .filter((c) => c.type === 'academic')
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+              {competitionOptions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
             </select>
           </div>
 

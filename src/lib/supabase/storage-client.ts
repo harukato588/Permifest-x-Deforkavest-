@@ -104,10 +104,15 @@ export async function uploadFileDirectly(
       };
     }
 
+    const normalizedContentType =
+      file.type === 'application/x-zip-compressed' || file.type === 'multipart/x-zip'
+        ? 'application/zip'
+        : file.type || 'application/octet-stream';
+
     const uploadResponse = await fetch(signedUrl, {
       method: 'PUT',
       headers: {
-        'Content-Type': file.type || 'application/octet-stream',
+        'Content-Type': normalizedContentType,
       },
       body: file,
     });

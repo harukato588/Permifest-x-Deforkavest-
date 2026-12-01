@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireUser } from '@/lib/auth/session';
 import { SubmitWorkSchema, type SubmitWorkInput } from './schema';
@@ -199,11 +200,13 @@ export async function submitWorkAction(raw: SubmitWorkInput): Promise<ActionResu
 
     // 7. Catat audit log
     await admin.from('audit_logs').insert({
-      user_id: user.id,
+      actor_id: user.id,
+      actor_role: user.role,
       action: 'submission.create',
       entity_type: 'submissions',
       entity_id: newSub.id,
-      details: {
+      competition_id: reg.competition_id,
+      payload: {
         registration_id,
         stage_id,
         stage_name: stage.name,
@@ -213,6 +216,12 @@ export async function submitWorkAction(raw: SubmitWorkInput): Promise<ActionResu
         link_url,
       },
     });
+
+    revalidatePath('/dashboard/peserta/submission');
+    revalidatePath('/dashboard/peserta');
+    revalidatePath('/dashboard/peserta/kompetisi');
+    revalidatePath('/dashboard/admin/submission');
+    revalidatePath('/dashboard/admin/penilaian');
 
     return {
       success: true,

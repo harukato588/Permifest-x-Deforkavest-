@@ -264,3 +264,11 @@ VALUES
   ('c2222222-2222-2222-2222-222222222222', 'Visual Design & Usability', 'Keindahan visual, konsistensi design system, dan kemudahan navigasi', 100, 40.00, 2),
   ('c2222222-2222-2222-2222-222222222222', 'Inovasi Prototipe Interaktif', 'Kualitas interaksi mikro dan kelengkapan flow interaktif di Figma', 100, 30.00, 3)
 ON CONFLICT DO NOTHING;
+
+-- Rubrik IT System Architecture
+INSERT INTO public.rubric_criteria (competition_id, name, description, max_score, weight, position)
+VALUES
+  ('c3333333-3333-3333-3333-333333333333', 'Ketahanan & Keamanan Arsitektur (Zero Trust)', 'Desain mitigasi ancaman, threat modeling, dan isolasi jaringan sistem', 100, 40.00, 1),
+  ('c3333333-3333-3333-3333-333333333333', 'Skalabilitas, High Availability & Efisiensi', 'Ketepatan pola arsitektur, failover, dan efisiensi sumber daya cloud/hybrid', 100, 35.00, 2),
+  ('c3333333-3333-3333-3333-333333333333', 'Kejelasan Diagram (C4/UML) & Dokumentasi', 'Kualitas visual diagram arsitektur, alur data, dan kelengkapan spesifikasi', 100, 25.00, 3)
+ON CONFLICT DO NOTHING;

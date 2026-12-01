@@ -19,16 +19,37 @@ export interface PaymentRow {
   created_at: string;
 }
 
+export interface StageSnapshot {
+  id: string;
+  competition_id: string;
+  key: string;
+  name: string;
+  position: number;
+  starts_at: string | null;
+  submission_deadline: string | null;
+  ends_at: string | null;
+  scores_locked_at: string | null;
+  results_published_at: string | null;
+}
+
 export interface CompetitionSnapshot {
   id: string;
   slug: string;
   name: string;
+  kind: 'academic' | 'esport';
   registration_fee: number;
   participation_type: 'individual' | 'team';
   min_team_size: number;
   max_team_size: number;
   payment_qr_url?: string | null;
   form_fields: Array<Record<string, unknown>>;
+  submission_config: {
+    accepts?: string[];
+    link_type?: string;
+    max_mb?: number;
+    allow_separate_diagram?: boolean;
+  };
+  stages: StageSnapshot[];
 }
 
 export interface RegistrationWithRelations {
@@ -66,12 +87,34 @@ export interface AdminPaymentRow extends Record<string, unknown> {
 
 // ─── Helper mapper DB → App ───────────────────────────────────────────────
 
+function mapDbStage(s: Record<string, unknown>): StageSnapshot {
+  return {
+    id: String(s.id ?? ''),
+    competition_id: String(s.competition_id ?? ''),
+    key: String(s.key ?? ''),
+    name: String(s.name ?? ''),
+    position: Number(s.position ?? 1),
+    starts_at: (s.starts_at as string) || null,
+    submission_deadline: (s.submission_deadline as string) || null,
+    ends_at: (s.ends_at as string) || null,
+    scores_locked_at: (s.scores_locked_at as string) || null,
+    results_published_at: (s.results_published_at as string) || null,
+  };
+}
+
 function mapDbCompetition(c: Record<string, unknown> | null): CompetitionSnapshot | null {
   if (!c) return null;
+  const rawStages = Array.isArray(c.stages) ? (c.stages as Array<Record<string, unknown>>) : [];
+  const rawSubConfig =
+    c.submission_config && typeof c.submission_config === 'object'
+      ? (c.submission_config as CompetitionSnapshot['submission_config'])
+      : {};
+
   return {
     id: String(c.id ?? ''),
     slug: String(c.slug ?? ''),
     name: String(c.name ?? ''),
+    kind: c.kind === 'esport' ? 'esport' : 'academic',
     registration_fee: Number(c.fee_idr ?? 0),
     participation_type: (c.participation as 'individual' | 'team') ?? 'individual',
     min_team_size: Number(c.team_min ?? 1),
@@ -80,6 +123,8 @@ function mapDbCompetition(c: Record<string, unknown> | null): CompetitionSnapsho
     form_fields: Array.isArray(c.form_fields)
       ? (c.form_fields as Array<Record<string, unknown>>)
       : [],
+    submission_config: rawSubConfig,
+    stages: rawStages.map(mapDbStage).sort((a, b) => a.position - b.position),
   };
 }
 
@@ -116,8 +161,12 @@ export async function getMyRegistrations(): Promise<RegistrationWithRelations[]>
       form_data,
       created_at,
       competitions (
-        id, slug, name, fee_idr, participation, team_min, team_max,
-        payment_qr_path, form_fields
+        id, slug, name, kind, fee_idr, participation, team_min, team_max,
+        payment_qr_path, form_fields, submission_config,
+        stages (
+          id, competition_id, key, name, position, starts_at,
+          submission_deadline, ends_at, scores_locked_at, results_published_at
+        )
       ),
       payments (
         id, registration_id, status, amount_idr, proof_path, proof_uploaded_at,
@@ -169,8 +218,12 @@ export async function getRegistrationById(
       form_data,
       created_at,
       competitions (
-        id, slug, name, fee_idr, participation, team_min, team_max,
-        payment_qr_path, form_fields
+        id, slug, name, kind, fee_idr, participation, team_min, team_max,
+        payment_qr_path, form_fields, submission_config,
+        stages (
+          id, competition_id, key, name, position, starts_at,
+          submission_deadline, ends_at, scores_locked_at, results_published_at
+        )
       ),
       payments (
         id, registration_id, status, amount_idr, proof_path, proof_uploaded_at,
