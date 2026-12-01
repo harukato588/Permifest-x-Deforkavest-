@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { cache } from 'react';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireUser, requirePermission } from '@/lib/auth/session';
 
@@ -42,7 +43,7 @@ function extractSubmissionNotes(additionalFiles: unknown): string | null {
 /**
  * Mengambil daftar riwayat submission milik user yang sedang login
  */
-export async function getMySubmissionsQuery(): Promise<SubmissionRow[]> {
+export const getMySubmissionsQuery = cache(async (): Promise<SubmissionRow[]> => {
   const user = await requireUser();
   const supabase = createAdminClient();
 
@@ -115,7 +116,7 @@ export async function getMySubmissionsQuery(): Promise<SubmissionRow[]> {
       team_name: (team?.name as string) || null,
     };
   });
-}
+});
 
 /**
  * Mengambil daftar seluruh submission masuk untuk Panitia / Admin

@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { cache } from 'react';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireUser, requirePermission } from '@/lib/auth/session';
 
@@ -147,7 +148,7 @@ function mapDbPayment(p: Record<string, unknown> | null): PaymentRow | null {
 
 // ─── Query: Pendaftaran Milik User yang Sedang Login ─────────────────────
 
-export async function getMyRegistrations(): Promise<RegistrationWithRelations[]> {
+export const getMyRegistrations = cache(async (): Promise<RegistrationWithRelations[]> => {
   const user = await requireUser();
   const admin = createAdminClient();
 
@@ -198,7 +199,7 @@ export async function getMyRegistrations(): Promise<RegistrationWithRelations[]>
       payment: mapDbPayment(payRaw),
     };
   });
-}
+});
 
 // ─── Query: Detail Satu Pendaftaran Milik User ───────────────────────────
 
