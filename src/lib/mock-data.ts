@@ -178,7 +178,7 @@ Mengingatkan kembali format penyerahan karya:
 - Font: Times New Roman 12pt / Arial 11pt, spasi 1.5
 - Wajib menyertakan abstrak dan daftar pustaka terverifikasi
 
-Deadline babak penyisihan: 15 Desember 2026 pukul 23:59 WIB.`,
+Deadline babak penyisihan: 3 Desember 2026 pukul 23:59 WIB.`,
     is_published: true,
     published_at: '2026-11-08T10:00:00Z',
     author_name: 'Divisi Acara Esai',
@@ -288,7 +288,7 @@ export const MOCK_GUIDEBOOKS: Guidebook[] = [
     file_size_bytes: 379655,
     version: 'v2026.1',
     description: 'Panduan penyusunan diagram arsitektur C4/UML/Network, threat modeling, implementasi Zero Trust & cloud security, dan presentasi daring.',
-    release_notes: 'Pembaruan HTM Rp50.000 per tim, pendaftaran 24 Nov - 4 Des 2026, dan 6 subtema resmi.',
+    release_notes: 'Pembaruan HTM Rp50.000 per tim, pendaftaran 24 Nov - 3 Des 2026, dan 6 subtema resmi.',
     is_published: true,
     created_at: '2026-11-08T08:00:00Z',
     updated_at: '2026-11-23T10:00:00Z',

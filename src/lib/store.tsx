@@ -52,7 +52,7 @@ const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
   instagram_impsi: 'https://instagram.com/impsi_ust',
   venue_name: 'Universitas Sarjanawiyata Tamansiswa (UST)',
   venue_address: 'Jl. Batikan, Tahunan, Kec. Umbulharjo, Kota Yogyakarta, Daerah Istimewa Yogyakarta 55167',
-  registration_close_at: '2026-12-11T23:59:59+07:00',
+  registration_close_at: '2026-12-03T23:59:59+07:00',
 };
 
 interface AppContextType {
