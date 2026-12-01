@@ -177,8 +177,7 @@ export function AdminPenilaianClient({ initialData }: Props) {
         setAlertError(res.error || 'Gagal mengubah status kunci nilai.');
       } else {
         setAlertSuccess(
-          `Penilaian tahap "${lockStageTarget.name}" (${lockStageTarget.competitionName}) berhasil ${
-            lockStageTarget.lock ? 'dikunci' : 'dibuka kembali'
+          `Penilaian tahap "${lockStageTarget.name}" (${lockStageTarget.competitionName}) berhasil ${lockStageTarget.lock ? 'dikunci' : 'dibuka kembali'
           }.`
         );
         router.refresh();
@@ -202,8 +201,7 @@ export function AdminPenilaianClient({ initialData }: Props) {
         setAlertError(res.error || 'Gagal memperbarui status rilis hasil.');
       } else {
         setAlertSuccess(
-          `Hasil tahap "${publishStageTarget.name}" (${publishStageTarget.competitionName}) berhasil ${
-            publishStageTarget.publish ? 'dirilis ke peserta & leaderboard publik' : 'ditarik dari publikasi'
+          `Hasil tahap "${publishStageTarget.name}" (${publishStageTarget.competitionName}) berhasil ${publishStageTarget.publish ? 'dirilis ke peserta & leaderboard publik' : 'ditarik dari publikasi'
           }.`
         );
         router.refresh();
@@ -217,10 +215,10 @@ export function AdminPenilaianClient({ initialData }: Props) {
   // Eligible judges for selected submission (global juri OR scoped to that competition)
   const eligibleJudges = assignDrawerSub
     ? initialData.judges.filter(
-        (j) =>
-          j.competition_ids.length === 0 ||
-          j.competition_ids.includes(assignDrawerSub.competition_id)
-      )
+      (j) =>
+        j.competition_ids.length === 0 ||
+        j.competition_ids.includes(assignDrawerSub.competition_id)
+    )
     : [];
 
   return (
@@ -353,11 +351,10 @@ export function AdminPenilaianClient({ initialData }: Props) {
               key={tab.id}
               type="button"
               onClick={() => setStatusFilter(tab.id as typeof statusFilter)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap min-h-[32px] ${
-                statusFilter === tab.id
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap min-h-[32px] ${statusFilter === tab.id
                   ? 'bg-card text-foreground shadow-xs border border-border'
                   : 'text-muted-foreground hover:text-foreground'
-              }`}
+                }`}
             >
               {tab.label}
             </button>
