@@ -16,6 +16,7 @@ import {
   assignJudgeAction,
   removeJudgeAssignmentAction,
   toggleStageLockAction,
+  toggleStagePublishAction,
 } from '@/features/judging/actions';
 import type {
   AdminAssignmentSummary,
@@ -33,6 +34,8 @@ import {
   ArrowSquareOut,
   CheckCircle,
   Clock,
+  Megaphone,
+  EyeSlash,
 } from '@phosphor-icons/react';
 
 interface Props {
@@ -65,6 +68,14 @@ export function AdminPenilaianClient({ initialData }: Props) {
     lock: boolean;
   } | null>(null);
   const [lockingStage, setLockingStage] = useState(false);
+
+  const [publishStageTarget, setPublishStageTarget] = useState<{
+    id: string;
+    name: string;
+    competitionName: string;
+    publish: boolean;
+  } | null>(null);
+  const [publishingStage, setPublishingStage] = useState(false);
 
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [alertSuccess, setAlertSuccess] = useState<string | null>(null);
@@ -178,6 +189,31 @@ export function AdminPenilaianClient({ initialData }: Props) {
     }
   };
 
+  const handleTogglePublishStageConfirm = async () => {
+    if (!publishStageTarget) return;
+    setPublishingStage(true);
+    setAlertError(null);
+    try {
+      const res = await toggleStagePublishAction({
+        stage_id: publishStageTarget.id,
+        publish: publishStageTarget.publish,
+      });
+      if (!res.success) {
+        setAlertError(res.error || 'Gagal memperbarui status rilis hasil.');
+      } else {
+        setAlertSuccess(
+          `Hasil tahap "${publishStageTarget.name}" (${publishStageTarget.competitionName}) berhasil ${
+            publishStageTarget.publish ? 'dirilis ke peserta & leaderboard publik' : 'ditarik dari publikasi'
+          }.`
+        );
+        router.refresh();
+      }
+    } finally {
+      setPublishingStage(false);
+      setPublishStageTarget(null);
+    }
+  };
+
   // Eligible judges for selected submission (global juri OR scoped to that competition)
   const eligibleJudges = assignDrawerSub
     ? initialData.judges.filter(
@@ -234,33 +270,65 @@ export function AdminPenilaianClient({ initialData }: Props) {
                 <div className="space-y-1.5">
                   {comp.stages.map((st) => {
                     const isLocked = Boolean(st.scores_locked_at);
+                    const isPublished = Boolean(st.results_published_at);
                     return (
                       <div
                         key={st.id}
-                        className="flex items-center justify-between gap-2 text-xs"
+                        className="flex flex-wrap items-center justify-between gap-2 text-xs py-1"
                       >
                         <span className="text-muted-foreground truncate">{st.name}</span>
-                        <Button
-                          size="sm"
-                          variant={isLocked ? 'outline' : 'secondary'}
-                          leftIcon={
-                            isLocked ? (
-                              <LockOpen className="w-3.5 h-3.5" />
-                            ) : (
-                              <Lock className="w-3.5 h-3.5" />
-                            )
-                          }
-                          onClick={() =>
-                            setLockStageTarget({
-                              id: st.id,
-                              name: st.name,
-                              competitionName: comp.name,
-                              lock: !isLocked,
-                            })
-                          }
-                        >
-                          {isLocked ? 'Buka Kunci' : 'Kunci Nilai'}
-                        </Button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Button
+                            size="sm"
+                            variant={isLocked ? 'outline' : 'secondary'}
+                            leftIcon={
+                              isLocked ? (
+                                <LockOpen className="w-3.5 h-3.5" />
+                              ) : (
+                                <Lock className="w-3.5 h-3.5" />
+                              )
+                            }
+                            onClick={() =>
+                              setLockStageTarget({
+                                id: st.id,
+                                name: st.name,
+                                competitionName: comp.name,
+                                lock: !isLocked,
+                              })
+                            }
+                          >
+                            {isLocked ? 'Buka Kunci' : 'Kunci Nilai'}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant={isPublished ? 'outline' : 'primary'}
+                            disabled={!isLocked}
+                            title={
+                              !isLocked
+                                ? 'Kunci nilai terlebih dahulu sebelum merilis hasil.'
+                                : isPublished
+                                  ? 'Tarik hasil dari halaman publik & peserta'
+                                  : 'Rilis hasil ke halaman peserta & leaderboard publik'
+                            }
+                            leftIcon={
+                              isPublished ? (
+                                <EyeSlash className="w-3.5 h-3.5" />
+                              ) : (
+                                <Megaphone className="w-3.5 h-3.5" />
+                              )
+                            }
+                            onClick={() =>
+                              setPublishStageTarget({
+                                id: st.id,
+                                name: st.name,
+                                competitionName: comp.name,
+                                publish: !isPublished,
+                              })
+                            }
+                          >
+                            {isPublished ? 'Tarik Rilis' : 'Rilis Hasil'}
+                          </Button>
+                        </div>
                       </div>
                     );
                   })}
@@ -609,6 +677,23 @@ export function AdminPenilaianClient({ initialData }: Props) {
         confirmText={lockStageTarget?.lock ? 'Ya, Kunci Nilai' : 'Ya, Buka Kunci'}
         cancelText="Batal"
         isLoading={lockingStage}
+        variant="primary"
+      />
+
+      {/* DIALOG KONFIRMASI RILIS HASIL TAHAP */}
+      <ConfirmDialog
+        isOpen={Boolean(publishStageTarget)}
+        onClose={() => setPublishStageTarget(null)}
+        onConfirm={handleTogglePublishStageConfirm}
+        title={publishStageTarget?.publish ? 'Rilis Hasil Resmi Tahap Ini?' : 'Tarik Rilis Hasil Tahap Ini?'}
+        description={
+          publishStageTarget?.publish
+            ? `Hasil akhir & peringkat tahap "${publishStageTarget.name}" (${publishStageTarget.competitionName}) akan langsung ditampilkan ke peserta dan halaman Leaderboard publik.`
+            : `Hasil tahap "${publishStageTarget?.name}" (${publishStageTarget?.competitionName}) akan disembunyikan kembali dari halaman peserta dan Leaderboard publik.`
+        }
+        confirmText={publishStageTarget?.publish ? 'Ya, Rilis Sekarang' : 'Ya, Tarik Rilis'}
+        cancelText="Batal"
+        isLoading={publishingStage}
         variant="primary"
       />
     </div>

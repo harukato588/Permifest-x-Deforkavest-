@@ -8,10 +8,12 @@ import {
   RemoveAssignmentSchema,
   SubmitJudgeScoresSchema,
   ToggleStageLockSchema,
+  ToggleStagePublishSchema,
   type AssignJudgeInput,
   type RemoveAssignmentInput,
   type SubmitJudgeScoresInput,
   type ToggleStageLockInput,
+  type ToggleStagePublishInput,
 } from './schema';
 
 export interface JudgingActionResult<T = void> {
@@ -442,6 +444,71 @@ export async function toggleStageLockAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Gagal mengubah kunci nilai tahap.',
+    };
+  }
+}
+
+export async function toggleStagePublishAction(
+  raw: ToggleStagePublishInput
+): Promise<JudgingActionResult> {
+  try {
+    const actor = await requirePermission('results.write');
+    const parsed = ToggleStagePublishSchema.safeParse(raw);
+    if (!parsed.success) {
+      return { success: false, error: 'Parameter rilis hasil tahap tidak valid.' };
+    }
+
+    const { stage_id, publish } = parsed.data;
+    const admin = createAdminClient();
+
+    const { data: stage, error: fetchErr } = await admin
+      .from('stages')
+      .select('id, name, competition_id, scores_locked_at')
+      .eq('id', stage_id)
+      .maybeSingle();
+
+    if (fetchErr || !stage) {
+      return { success: false, error: 'Tahapan kompetisi tidak ditemukan.' };
+    }
+
+    if (publish && !stage.scores_locked_at) {
+      return {
+        success: false,
+        error: 'Kunci nilai tahap ini terlebih dahulu sebelum merilis hasil resmi.',
+      };
+    }
+
+    const now = new Date().toISOString();
+    const { error: updateErr } = await admin
+      .from('stages')
+      .update({
+        results_published_at: publish ? now : null,
+      })
+      .eq('id', stage_id);
+
+    if (updateErr) {
+      return { success: false, error: `Gagal memperbarui status rilis hasil: ${updateErr.message}` };
+    }
+
+    await admin.from('audit_logs').insert({
+      actor_id: actor.id,
+      actor_role: actor.role,
+      action: publish ? 'stage.results_publish' : 'stage.results_unpublish',
+      entity_type: 'stages',
+      entity_id: stage_id,
+      competition_id: stage.competition_id,
+      payload: { stage_name: stage.name, publish },
+    });
+
+    revalidatePath('/dashboard/admin/penilaian');
+    revalidatePath('/dashboard/peserta/hasil');
+    revalidatePath('/leaderboard');
+
+    return { success: true };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Gagal memperbarui status rilis hasil.',
     };
   }
 }

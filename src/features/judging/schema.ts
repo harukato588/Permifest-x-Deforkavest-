@@ -27,7 +27,13 @@ export const ToggleStageLockSchema = z.object({
   lock: z.boolean(),
 });
 
+export const ToggleStagePublishSchema = z.object({
+  stage_id: z.string().uuid('ID tahapan tidak valid.'),
+  publish: z.boolean(),
+});
+
 export type AssignJudgeInput = z.infer<typeof AssignJudgeSchema>;
 export type RemoveAssignmentInput = z.infer<typeof RemoveAssignmentSchema>;
 export type SubmitJudgeScoresInput = z.infer<typeof SubmitJudgeScoresSchema>;
 export type ToggleStageLockInput = z.infer<typeof ToggleStageLockSchema>;
+export type ToggleStagePublishInput = z.infer<typeof ToggleStagePublishSchema>;

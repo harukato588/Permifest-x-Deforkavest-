@@ -2,7 +2,7 @@ import 'server-only';
 
 import { connection } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { requirePermission, requireRole } from '@/lib/auth/session';
+import { requirePermission, requireRole, requireUser } from '@/lib/auth/session';
 
 export interface AdminRubricCriterion {
   id: string;
@@ -68,7 +68,28 @@ export interface AdminJudgingCompetition {
     id: string;
     name: string;
     scores_locked_at: string | null;
+    results_published_at: string | null;
   }>;
+}
+
+export interface PublishedLeaderboardEntry {
+  registration_id: string;
+  stage_id: string;
+  stage_name: string;
+  competition_id: string;
+  competition_name: string;
+  competition_slug: string;
+  participant_name: string;
+  institution: string;
+  team_name: string | null;
+  final_score: number;
+  rank: number;
+  published_at: string;
+}
+
+export interface PublishedLeaderboardData {
+  entries: PublishedLeaderboardEntry[];
+  competitions: Array<{ id: string; name: string; slug: string }>;
 }
 
 export interface AdminJudgingData {
@@ -206,7 +227,7 @@ export async function getAdminJudgingData(): Promise<AdminJudgingData> {
       `),
     admin
       .from('competitions')
-      .select('id, name, slug, kind, stages(id, name, position, scores_locked_at)')
+      .select('id, name, slug, kind, stages(id, name, position, scores_locked_at, results_published_at)')
       .eq('kind', 'academic')
       .order('name'),
     admin
@@ -354,6 +375,7 @@ export async function getAdminJudgingData(): Promise<AdminJudgingData> {
           id: String(st.id),
           name: String(st.name),
           scores_locked_at: (st.scores_locked_at as string) || null,
+          results_published_at: (st.results_published_at as string) || null,
         })),
     };
   });
@@ -471,5 +493,147 @@ export async function getJudgeWorkspace(assignmentId: string): Promise<JudgeWork
     linkUrl: (subObj.link_url as string) || null,
     participantNotes: extractNotes(subObj.additional_files),
     criteria,
+  };
+}
+
+export async function getPublishedLeaderboardData(): Promise<PublishedLeaderboardData> {
+  await connection();
+  const admin = createAdminClient();
+  const nowIso = new Date().toISOString();
+
+  const [compsRes, stagesRes] = await Promise.all([
+    admin
+      .from('competitions')
+      .select('id, name, slug')
+      .eq('kind', 'academic')
+      .eq('is_published', true)
+      .order('name'),
+    admin
+      .from('stages')
+      .select('id, competition_id, name, results_published_at')
+      .not('results_published_at', 'is', null)
+      .lte('results_published_at', nowIso),
+  ]);
+
+  const competitions = (compsRes.data ?? []).map((c) => ({
+    id: String(c.id),
+    name: String(c.name),
+    slug: String(c.slug),
+  }));
+
+  const publishedStages = stagesRes.data ?? [];
+  if (publishedStages.length === 0) {
+    return { entries: [], competitions };
+  }
+
+  const stageMap = new Map(
+    publishedStages.map((s) => [
+      String(s.id),
+      {
+        name: String(s.name),
+        competition_id: String(s.competition_id),
+        published_at: String(s.results_published_at),
+      },
+    ])
+  );
+
+  const stageIds = Array.from(stageMap.keys());
+  const { data: scoreRows, error: scoreErr } = await admin
+    .from('v_final_scores')
+    .select('registration_id, stage_id, competition_id, stage_name, final_score')
+    .in('stage_id', stageIds)
+    .order('final_score', { ascending: false });
+
+  if (scoreErr || !scoreRows || scoreRows.length === 0) {
+    return { entries: [], competitions };
+  }
+
+  const regIds = [...new Set(scoreRows.map((r) => String(r.registration_id)))];
+  const { data: regRows } = await admin
+    .from('registrations')
+    .select(`
+      id,
+      user:users!registrations_user_id_fkey ( full_name, institution ),
+      team:teams!registrations_team_id_fkey ( name ),
+      competition:competitions!registrations_competition_id_fkey ( id, name, slug )
+    `)
+    .in('id', regIds);
+
+  const regMap = new Map<string, Record<string, unknown>>();
+  for (const r of regRows ?? []) {
+    regMap.set(String(r.id), r as unknown as Record<string, unknown>);
+  }
+
+  // Group and rank per (competition_id, stage_id)
+  const grouped = new Map<string, PublishedLeaderboardEntry[]>();
+  for (const row of scoreRows) {
+    const regId = String(row.registration_id);
+    const stageId = String(row.stage_id);
+    const stageInfo = stageMap.get(stageId);
+    if (!stageInfo) continue;
+
+    const reg = regMap.get(regId);
+    const usr = asObj(reg?.user);
+    const team = asObj(reg?.team);
+    const comp = asObj(reg?.competition);
+
+    const groupKey = `${row.competition_id}:${stageId}`;
+    const list = grouped.get(groupKey) ?? [];
+    list.push({
+      registration_id: regId,
+      stage_id: stageId,
+      stage_name: String(row.stage_name || stageInfo.name),
+      competition_id: String(row.competition_id),
+      competition_name: String(comp?.name || 'Kompetisi'),
+      competition_slug: String(comp?.slug || ''),
+      participant_name: String(team?.name || usr?.full_name || 'Peserta'),
+      institution: String(usr?.institution || '-'),
+      team_name: (team?.name as string) || null,
+      final_score: Number(row.final_score ?? 0),
+      rank: 0,
+      published_at: stageInfo.published_at,
+    });
+    grouped.set(groupKey, list);
+  }
+
+  const entries: PublishedLeaderboardEntry[] = [];
+  for (const list of grouped.values()) {
+    list.sort((a, b) => b.final_score - a.final_score);
+    list.forEach((entry, idx) => {
+      entry.rank = idx + 1;
+      entries.push(entry);
+    });
+  }
+
+  return { entries, competitions };
+}
+
+export async function getMyPublishedResults() {
+  await connection();
+  const user = await requireUser();
+  const admin = createAdminClient();
+
+  const [leaderboard, regsRes, annRes] = await Promise.all([
+    getPublishedLeaderboardData(),
+    admin.from('registrations').select('id').eq('user_id', user.id),
+    admin
+      .from('announcements')
+      .select('id, title, body, published_at, created_at')
+      .not('published_at', 'is', null)
+      .order('published_at', { ascending: false })
+      .limit(5),
+  ]);
+
+  const myRegIds = new Set((regsRes.data ?? []).map((r) => String(r.id)));
+  const myResults = leaderboard.entries.filter((e) => myRegIds.has(e.registration_id));
+
+  return {
+    myResults,
+    announcements: (annRes.data ?? []).map((a) => ({
+      id: String(a.id),
+      title: String(a.title),
+      body: String(a.body),
+      published_at: String(a.published_at || a.created_at),
+    })),
   };
 }
