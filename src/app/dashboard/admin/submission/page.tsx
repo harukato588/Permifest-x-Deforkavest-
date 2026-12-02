@@ -14,7 +14,10 @@ import { formatDateShort } from '@/lib/utils';
 import { Submission } from '@/lib/types';
 import { getFileDownloadUrl } from '@/lib/supabase/storage-client';
 import { isSupabaseLive } from '@/lib/supabase/env';
-import { getSubmissionsForAdminAction } from '@/features/submissions/actions';
+import {
+  getSubmissionsForAdminAction,
+  deleteSubmissionAsAdminAction,
+} from '@/features/submissions/actions';
 import {
   FileText,
   DownloadSimple,
@@ -37,62 +40,69 @@ export default function AdminSubmissionPage() {
   const [deleteConfirmSub, setDeleteConfirmSub] = useState<Submission | null>(null);
   const [previewSub, setPreviewSub] = useState<Submission | null>(null);
   const [alertSuccess, setAlertSuccess] = useState<string | null>(null);
+  const [alertError, setAlertError] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [openingFile, setOpeningFile] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const mapRowsToSubmissions = React.useCallback(
+    (rows: Awaited<ReturnType<typeof getSubmissionsForAdminAction>>): Submission[] =>
+      rows.map((r) => ({
+        id: r.id,
+        registration_id: r.registration_id,
+        registration: {
+          id: r.registration_id,
+          user_id: '',
+          competition_id: r.competition_id || '',
+          competition: {
+            id: r.competition_id || '',
+            name: r.competition_name || '',
+            slug: r.competition_slug || '',
+          } as unknown as NonNullable<Submission['registration']>['competition'],
+          user: {
+            id: '',
+            full_name: r.participant_name || '',
+            email: r.participant_email || '',
+            institution: r.participant_institution || '',
+            role: 'peserta',
+            email_verified: true,
+          },
+          status: 'verified',
+          registered_at: r.submitted_at,
+          form_data: {},
+        },
+        stage_id: r.stage_id,
+        stage: {
+          id: r.stage_id,
+          competition_id: r.competition_id || '',
+          name: r.stage_name || '',
+          slug: '',
+          stage_order: 1,
+          submission_open_at: '',
+          submission_close_at: '',
+          is_active: true,
+        },
+        file_name: r.original_filename || undefined,
+        file_url: r.storage_path || undefined,
+        link_url: r.link_url || undefined,
+        version: r.version,
+        is_latest: r.is_latest,
+        notes: r.notes || undefined,
+        submitted_at: r.submitted_at,
+      })),
+    []
+  );
 
   React.useEffect(() => {
     if (!isSupabaseLive()) return;
     getSubmissionsForAdminAction()
       .then((rows) => {
-        const mapped: Submission[] = rows.map((r) => ({
-          id: r.id,
-          registration_id: r.registration_id,
-          registration: {
-            id: r.registration_id,
-            user_id: '',
-            competition_id: r.competition_id || '',
-            competition: {
-              id: r.competition_id || '',
-              name: r.competition_name || '',
-              slug: r.competition_slug || '',
-            } as unknown as NonNullable<Submission['registration']>['competition'],
-            user: {
-              id: '',
-              full_name: r.participant_name || '',
-              email: r.participant_email || '',
-              institution: r.participant_institution || '',
-              role: 'peserta',
-              email_verified: true,
-            },
-            status: 'verified',
-            registered_at: r.submitted_at,
-            form_data: {},
-          },
-          stage_id: r.stage_id,
-          stage: {
-            id: r.stage_id,
-            competition_id: r.competition_id || '',
-            name: r.stage_name || '',
-            slug: '',
-            stage_order: 1,
-            submission_open_at: '',
-            submission_close_at: '',
-            is_active: true,
-          },
-          file_name: r.original_filename || undefined,
-          file_url: r.storage_path || undefined,
-          link_url: r.link_url || undefined,
-          version: r.version,
-          is_latest: r.is_latest,
-          notes: r.notes || undefined,
-          submitted_at: r.submitted_at,
-        }));
-        setLiveSubmissions(mapped);
+        setLiveSubmissions(mapRowsToSubmissions(rows));
       })
       .catch(() => {
         // Error ditangani secara silent di client state agar UI tetap responsif
       });
-  }, []);
+  }, [mapRowsToSubmissions]);
 
   const currentSubmissions = isSupabaseLive() ? liveSubmissions : submissions;
 
@@ -118,12 +128,31 @@ export default function AdminSubmissionPage() {
 
   const handleDeleteConfirm = async () => {
     if (!deleteConfirmSub) return;
-    await deleteSubmission(deleteConfirmSub.id);
-    setAlertSuccess(`Berkas submission "${deleteConfirmSub.file_name || 'karya'}" telah dihapus.`);
-    if (previewSub?.id === deleteConfirmSub.id) {
-      setPreviewSub(null);
+    setDeleting(true);
+    setAlertError(null);
+    try {
+      if (isSupabaseLive()) {
+        const res = await deleteSubmissionAsAdminAction(deleteConfirmSub.id);
+        if (!res.success) {
+          setAlertError(res.error || 'Gagal menghapus karya dari database.');
+          return;
+        }
+        const refreshed = await getSubmissionsForAdminAction();
+        setLiveSubmissions(mapRowsToSubmissions(refreshed));
+      } else {
+        await deleteSubmission(deleteConfirmSub.id);
+      }
+
+      setAlertSuccess(`Berkas submission "${deleteConfirmSub.file_name || 'karya'}" berhasil dihapus permanen.`);
+      if (previewSub?.id === deleteConfirmSub.id) {
+        setPreviewSub(null);
+      }
+    } catch {
+      setAlertError('Terjadi kesalahan saat menghapus berkas karya.');
+    } finally {
+      setDeleting(false);
+      setDeleteConfirmSub(null);
     }
-    setDeleteConfirmSub(null);
   };
 
   const handleCopyLink = (url: string) => {
@@ -277,6 +306,12 @@ export default function AdminSubmissionPage() {
           <Alert variant="success" onClose={() => setAlertSuccess(null)}>
             <AlertTitle>Operasi Berhasil</AlertTitle>
             <AlertDescription>{alertSuccess}</AlertDescription>
+          </Alert>
+        )}
+        {alertError && (
+          <Alert variant="destructive" onClose={() => setAlertError(null)}>
+            <AlertTitle>Gagal Menghapus</AlertTitle>
+            <AlertDescription>{alertError}</AlertDescription>
           </Alert>
         )}
 
@@ -514,8 +549,9 @@ export default function AdminSubmissionPage() {
         {/* Dialog Konfirmasi Hapus Berkas */}
         <ConfirmDialog
           isOpen={Boolean(deleteConfirmSub)}
-          onClose={() => setDeleteConfirmSub(null)}
+          onClose={() => !deleting && setDeleteConfirmSub(null)}
           onConfirm={handleDeleteConfirm}
+          isLoading={deleting}
           title="Hapus Berkas Karya Ini?"
           description={`Anda akan menghapus berkas submission "${deleteConfirmSub?.file_name || 'karya'}" milik ${deleteConfirmSub?.registration?.user?.full_name}. Data nilai juri terkait berkas ini akan dibatalkan.`}
           confirmText="Hapus Berkas"
