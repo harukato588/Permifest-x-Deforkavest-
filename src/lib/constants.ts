@@ -65,7 +65,7 @@ export const INITIAL_COMPETITIONS: Competition[] = [
     participation_type: 'individual',
     min_team_size: 1,
     max_team_size: 1,
-    description: 'Tantangan merancang antarmuka dan pengalaman pengguna yang intuitif, accessible, dan berdampak nyata bagi ekosistem kampus cerdas.',
+    description: 'Smart Campus & Academic Decision Support (Sistem Kampus Cerdas): Pemanfaatan solusi digital untuk membantu sivitas akademika mengakses layanan kampus, memahami informasi, mengambil keputusan, dan menjalankan aktivitas kampus secara lebih efektif, terintegrasi, dan berorientasi pada kebutuhan pengguna.',
     theme: 'Smart Campus & Academic Decision Support (Sistem Kampus Cerdas)',
     registration_fee: 25000,
     quota: 75,
