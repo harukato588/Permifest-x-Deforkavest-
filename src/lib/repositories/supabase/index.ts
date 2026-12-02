@@ -150,15 +150,29 @@ export class SupabaseCompetitionRepository implements ICompetitionRepository {
 
   async update(id: string, data: Partial<Competition>): Promise<Competition> {
     const admin = createAdminClient();
+    const dbPatch: Record<string, unknown> = {};
+    if (data.name !== undefined) dbPatch.name = data.name;
+    if (data.slug !== undefined) dbPatch.slug = data.slug;
+    if (data.type !== undefined) dbPatch.kind = data.type === 'academic' ? 'academic' : 'non_academic';
+    if (data.participation_type !== undefined) dbPatch.participation = data.participation_type;
+    if (data.min_team_size !== undefined) dbPatch.team_min = data.min_team_size;
+    if (data.max_team_size !== undefined) dbPatch.team_max = data.max_team_size;
+    if (data.description !== undefined) dbPatch.description = data.description;
+    if (data.registration_fee !== undefined) dbPatch.fee_idr = data.registration_fee;
+    if (data.quota !== undefined) dbPatch.quota = data.quota;
+    if (data.is_published !== undefined) dbPatch.is_published = data.is_published;
+    if (data.registration_open_at !== undefined) dbPatch.registration_opens_at = data.registration_open_at;
+    if (data.registration_close_at !== undefined) dbPatch.registration_closes_at = data.registration_close_at;
+
     const { data: updated, error } = await admin
       .from('competitions')
-      .update(data)
+      .update(dbPatch)
       .eq('id', id)
-      .select()
+      .select('*, stages(*), rubric_criteria(*)')
       .single();
 
     if (error) throw new Error(error.message);
-    return updated as unknown as Competition;
+    return mapDbCompetition(updated as unknown as Record<string, unknown>);
   }
 
   async delete(id: string): Promise<void> {

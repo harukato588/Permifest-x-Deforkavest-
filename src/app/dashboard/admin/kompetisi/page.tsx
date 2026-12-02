@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { DashboardLayout } from '@/components/layout/dashboard-layout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,11 +13,19 @@ import { useAppStore } from '@/lib/store';
 import { formatCurrency } from '@/lib/utils';
 import { Competition, CompetitionCategory, CompetitionType, ParticipationType, RubricCriteria } from '@/lib/types';
 import {
+  listAdminCompetitionsAction,
+  setCompetitionRegistrationAction,
+  togglePublishCompetitionAction,
+  updateCompetitionSettingsAction,
+} from '@/features/competitions/actions';
+import {
   Plus,
   PencilSimple,
   Trash,
   Eye,
   EyeSlash,
+  Lock,
+  LockOpen,
   ListNumbers,
   QrCode,
   Users,
@@ -78,7 +86,54 @@ export default function AdminKompetisiPage() {
     deleteRubricCriteria,
   } = useAppStore();
 
+  const [liveCompetitions, setLiveCompetitions] = useState<Competition[] | null>(null);
+  const [busyCompId, setBusyCompId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'all' | 'academic' | 'non_academic'>('all');
+
+  useEffect(() => {
+    let active = true;
+    listAdminCompetitionsAction().then((res) => {
+      if (active && res.success && res.data) {
+        setLiveCompetitions(res.data);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const displayCompetitions = liveCompetitions ?? competitions;
+
+  const isRegistrationClosed = (comp: Competition) =>
+    Boolean(comp.registration_close_at && new Date(comp.registration_close_at).getTime() <= Date.now());
+
+  const toWibDateTimeLocal = (iso?: string) => {
+    if (!iso) return '';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    const wibMs = date.getTime() + 7 * 60 * 60 * 1000;
+    return new Date(wibMs).toISOString().slice(0, 16);
+  };
+
+  const fromWibDateTimeLocal = (val: string) => {
+    if (!val) return '';
+    const d = new Date(`${val}:00+07:00`);
+    return Number.isNaN(d.getTime()) ? '' : d.toISOString();
+  };
+
+  const formatWibDate = (iso?: string) => {
+    if (!iso) return 'Tanpa batas waktu';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return 'Tanpa batas waktu';
+    return `${new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Asia/Jakarta',
+    }).format(d)} WIB`;
+  };
   
   // Competition Drawer CRUD state
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -99,7 +154,7 @@ export default function AdminKompetisiPage() {
   const [editingCritId, setEditingCritId] = useState<string | null>(null);
   const [rubricError, setRubricError] = useState<string | null>(null);
 
-  const filteredCompetitions = competitions.filter((c) => {
+  const filteredCompetitions = displayCompetitions.filter((c) => {
     if (activeTab === 'all') return true;
     return c.type === activeTab;
   });
@@ -186,6 +241,31 @@ export default function AdminKompetisiPage() {
         .filter(Boolean);
 
       if (editingCompId) {
+        if (liveCompetitions) {
+          const res = await updateCompetitionSettingsAction(editingCompId, {
+            name: formData.name,
+            slug: formData.slug,
+            type: formData.type,
+            participation_type: formData.participation_type,
+            min_team_size: Number(formData.min_team_size),
+            max_team_size: Number(formData.max_team_size),
+            description: formData.description,
+            registration_fee: Number(formData.registration_fee),
+            quota: formData.quota ? Number(formData.quota) : null,
+            is_published: formData.is_published,
+            registration_open_at: formData.registration_open_at || null,
+            registration_close_at: formData.registration_close_at || null,
+          });
+          if (!res.success) {
+            setFormError(res.error || 'Gagal menyimpan perubahan ke database.');
+            return;
+          }
+          if (res.data) {
+            setLiveCompetitions((prev) =>
+              prev ? prev.map((c) => (c.id === editingCompId ? res.data! : c)) : prev
+            );
+          }
+        }
         await updateCompetition(editingCompId, {
           name: formData.name,
           slug: formData.slug,
@@ -265,12 +345,60 @@ export default function AdminKompetisiPage() {
   };
 
   const handleTogglePublish = async (comp: Competition) => {
-    await updateCompetition(comp.id, { is_published: !comp.is_published });
-    setAlertSuccess(
-      `Status publikasi "${comp.name}" diubah menjadi ${
-        !comp.is_published ? 'Aktif (Published)' : 'Draft (Unpublished)'
-      }.`
-    );
+    setBusyCompId(comp.id);
+    setFormError(null);
+    try {
+      if (liveCompetitions) {
+        const res = await togglePublishCompetitionAction(comp.id, comp.is_published);
+        if (!res.success) {
+          setFormError(res.error || 'Gagal mengubah status publikasi.');
+          return;
+        }
+        setLiveCompetitions((prev) =>
+          prev ? prev.map((c) => (c.id === comp.id ? { ...c, is_published: !comp.is_published } : c)) : prev
+        );
+      }
+      await updateCompetition(comp.id, { is_published: !comp.is_published });
+      setAlertSuccess(
+        `Status publikasi "${comp.name}" diubah menjadi ${
+          !comp.is_published ? 'Aktif (Published)' : 'Draft (Unpublished)'
+        }.`
+      );
+    } finally {
+      setBusyCompId(null);
+    }
+  };
+
+  const handleToggleRegistration = async (comp: Competition) => {
+    const currentlyClosed = isRegistrationClosed(comp);
+    setBusyCompId(comp.id);
+    setFormError(null);
+    try {
+      if (liveCompetitions) {
+        const res = await setCompetitionRegistrationAction(
+          comp.id,
+          currentlyClosed ? 'open_indefinite' : 'close_now'
+        );
+        if (!res.success) {
+          setFormError(res.error || 'Gagal mengubah status pendaftaran.');
+          return;
+        }
+        if (res.data) {
+          setLiveCompetitions((prev) =>
+            prev ? prev.map((c) => (c.id === comp.id ? res.data! : c)) : prev
+          );
+        }
+      }
+      const nextClose = currentlyClosed ? '' : new Date().toISOString();
+      await updateCompetition(comp.id, { registration_close_at: nextClose });
+      setAlertSuccess(
+        currentlyClosed
+          ? `Pendaftaran "${comp.name}" dibuka kembali.`
+          : `Pendaftaran "${comp.name}" telah ditutup. Peserta baru tidak dapat mendaftar lagi.`
+      );
+    } finally {
+      setBusyCompId(null);
+    }
   };
 
   // Rubrik Drawer Helpers
@@ -397,6 +525,42 @@ export default function AdminKompetisiPage() {
           {comp.registration_fee === 0 ? 'Gratis' : formatCurrency(comp.registration_fee)}
         </span>
       ),
+    },
+    {
+      key: 'registration_window',
+      header: 'Pendaftaran',
+      sortable: true,
+      accessor: (comp) => (isRegistrationClosed(comp) ? 0 : 1),
+      cell: (comp) => {
+        const closed = isRegistrationClosed(comp);
+        return (
+          <div className="flex flex-col items-start gap-1">
+            <button
+              type="button"
+              disabled={busyCompId === comp.id}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleToggleRegistration(comp);
+              }}
+              className="inline-flex items-center gap-1.5 p-1 rounded-md hover:bg-[var(--accent)] transition-colors disabled:opacity-50"
+              title={closed ? 'Klik untuk buka pendaftaran kembali' : 'Klik untuk tutup pendaftaran sekarang'}
+            >
+              {closed ? (
+                <Badge variant="destructive" size="sm" className="gap-1 cursor-pointer">
+                  <Lock className="w-3 h-3" /> Ditutup
+                </Badge>
+              ) : (
+                <Badge variant="success" size="sm" className="gap-1 cursor-pointer">
+                  <LockOpen className="w-3 h-3" /> Dibuka
+                </Badge>
+              )}
+            </button>
+            <span className="text-[11px] text-[var(--muted-foreground)] px-1">
+              {formatWibDate(comp.registration_close_at)}
+            </span>
+          </div>
+        );
+      },
     },
     {
       key: 'status',
@@ -752,6 +916,43 @@ export default function AdminKompetisiPage() {
                     }
                     helperText="Batas maksimal pendaftar diterima"
                   />
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  <label className="block text-xs font-semibold text-[var(--foreground)]">
+                    Batas Tutup Pendaftaran (WIB)
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="datetime-local"
+                      value={toWibDateTimeLocal(formData.registration_close_at)}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          registration_close_at: fromWibDateTimeLocal(e.target.value),
+                        }))
+                      }
+                      className="flex-1 h-10 px-3 rounded-lg border border-[var(--border)] bg-[var(--background)] text-sm text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          registration_close_at: new Date().toISOString(),
+                        }))
+                      }
+                      className="shrink-0 text-[var(--destructive)] border-[var(--destructive)]/40 hover:bg-[var(--destructive)]/10"
+                    >
+                      <Lock className="w-3.5 h-3.5 mr-1.5" />
+                      Tutup Sekarang
+                    </Button>
+                  </div>
+                  <p className="text-[11px] text-[var(--muted-foreground)]">
+                    Kosongkan jika pendaftaran dibuka tanpa batas waktu. Setelah melewati waktu ini, peserta baru tidak bisa mendaftar.
+                  </p>
                 </div>
 
                 <div className="pt-2">
