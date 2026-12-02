@@ -102,7 +102,10 @@ export const CreateUserAsAdminSchema = z
       .regex(/^[0-9+\-\s]*$/, 'Format nomor kontak tidak valid.')
       .optional(),
     role: z.enum(['peserta', 'juri', 'panitia', 'super_admin']),
-    competitionId: z.string().uuid('Lomba tidak valid.').optional(),
+    competitionId: z
+      .string()
+      .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'Lomba tidak valid.')
+      .optional(),
   })
   .refine(
     (data) =>
