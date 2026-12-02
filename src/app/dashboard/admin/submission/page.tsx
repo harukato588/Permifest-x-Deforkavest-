@@ -182,6 +182,13 @@ export default function AdminSubmissionPage() {
 
   const columns: Column<Submission & Record<string, unknown>>[] = [
     {
+      key: 'row_number',
+      header: 'No',
+      headerClassName: 'w-12 text-center',
+      className: 'text-center font-mono text-xs text-muted-foreground font-semibold',
+      cell: (_item, idx) => <span>{idx + 1}</span>,
+    },
+    {
       key: 'file',
       header: 'Karya & Format',
       sortable: true,

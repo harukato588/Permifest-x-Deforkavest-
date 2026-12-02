@@ -387,7 +387,7 @@ export function AdminPenilaianClient({ initialData }: Props) {
         />
       ) : (
         <div className="space-y-4">
-          {filteredSubmissions.map((sub) => {
+          {filteredSubmissions.map((sub, idx) => {
             const isLocked = Boolean(sub.stage_scores_locked_at);
 
             return (
@@ -396,6 +396,9 @@ export function AdminPenilaianClient({ initialData }: Props) {
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center justify-center min-w-7 h-6 px-2 rounded-md bg-muted border border-border text-xs font-mono font-bold text-muted-foreground">
+                          #{idx + 1}
+                        </span>
                         <Badge variant="primary">{sub.competition_name}</Badge>
                         <Badge variant="neutral" size="sm">
                           {sub.stage_name} • v{sub.version}

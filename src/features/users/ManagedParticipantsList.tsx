@@ -169,11 +169,14 @@ export function ManagedParticipantsList({ initialParticipants }: ManagedParticip
         </p>
       ) : (
         <ul className="space-y-3">
-          {visibleParticipants.map((participant) => (
+          {visibleParticipants.map((participant, idx) => (
             <li key={participant.registrationId} className="rounded-lg border border-border bg-card p-4 sm:p-5">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0 space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center justify-center min-w-7 h-6 px-2 rounded-md bg-muted border border-border text-xs font-mono font-bold text-muted-foreground">
+                      #{idx + 1}
+                    </span>
                     <h2 className="break-words text-base font-semibold text-foreground">
                       {participant.fullName || 'Nama belum diisi'}
                     </h2>

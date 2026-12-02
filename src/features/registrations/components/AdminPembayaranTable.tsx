@@ -162,6 +162,13 @@ export function AdminPembayaranTable({ initialPayments }: Props) {
 
   const columns: Column<AdminPaymentRow>[] = [
     {
+      key: 'row_number',
+      header: 'No',
+      headerClassName: 'w-12 text-center',
+      className: 'text-center font-mono text-xs text-muted-foreground font-semibold',
+      cell: (_item, idx) => <span>{idx + 1}</span>,
+    },
+    {
       key: 'user_name',
       header: 'Peserta & Kontak',
       cell: (p: AdminPaymentRow) => (
