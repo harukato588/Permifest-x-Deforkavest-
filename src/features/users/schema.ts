@@ -127,7 +127,15 @@ export const CreateUserAsAdminSchema = z
   );
 
 export const DeleteUserAsAdminSchema = z.object({
-  userId: z.string().uuid('ID pengguna tidak valid.'),
+  userId: z
+    .string()
+    .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'ID pengguna tidak valid.'),
+});
+
+export const DeleteParticipantRegistrationSchema = z.object({
+  registrationId: z
+    .string()
+    .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'ID pendaftaran tidak valid.'),
 });
 
 export type KtmUploadRequest = z.infer<typeof KtmUploadRequestSchema>;

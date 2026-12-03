@@ -5,10 +5,11 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ConfirmDialog } from '@/components/ui/modal';
 import { EmptyState } from '@/components/dashboard/EmptyState';
-import { getKtmDownloadUrlAction, reviewKtmAction } from './actions';
+import { deleteParticipantRegistrationAction, getKtmDownloadUrlAction, reviewKtmAction } from './actions';
 import type { ManagedParticipant } from './queries';
-import { CheckCircle, Clock, IdentificationCard, Users, XCircle } from '@phosphor-icons/react';
+import { CheckCircle, Clock, IdentificationCard, Trash, Users, XCircle } from '@phosphor-icons/react';
 
 interface ManagedParticipantsListProps {
   initialParticipants: ManagedParticipant[];
@@ -35,6 +36,8 @@ export function ManagedParticipantsList({ initialParticipants }: ManagedParticip
   const [competitionFilter, setCompetitionFilter] = useState('all');
   const [rejectionNotes, setRejectionNotes] = useState<Record<string, string>>({});
   const [busyIdentityId, setBusyIdentityId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ManagedParticipant | null>(null);
+  const [deletingRegId, setDeletingRegId] = useState<string | null>(null);
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const competitions = useMemo(
@@ -173,15 +176,28 @@ export function ManagedParticipantsList({ initialParticipants }: ManagedParticip
             <li key={participant.registrationId} className="rounded-lg border border-border bg-card p-4 sm:p-5">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0 space-y-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center justify-center min-w-7 h-6 px-2 rounded-md bg-muted border border-border text-xs font-mono font-bold text-muted-foreground">
-                      #{idx + 1}
-                    </span>
-                    <h2 className="break-words text-base font-semibold text-foreground">
-                      {participant.fullName || 'Nama belum diisi'}
-                    </h2>
-                    <Badge variant="neutral">{registrationLabel(participant.registrationStatus)}</Badge>
-                    <Badge variant="info">{participant.competitionName}</Badge>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center justify-center min-w-7 h-6 px-2 rounded-md bg-muted border border-border text-xs font-mono font-bold text-muted-foreground">
+                        #{idx + 1}
+                      </span>
+                      <h2 className="break-words text-base font-semibold text-foreground">
+                        {participant.fullName || 'Nama belum diisi'}
+                      </h2>
+                      <Badge variant="neutral">{registrationLabel(participant.registrationStatus)}</Badge>
+                      <Badge variant="info">{participant.competitionName}</Badge>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="min-h-9 cursor-pointer border-destructive/40 text-destructive hover:bg-destructive/10"
+                      disabled={deletingRegId === participant.registrationId}
+                      leftIcon={<Trash size={15} aria-hidden="true" />}
+                      onClick={() => setDeleteTarget(participant)}
+                    >
+                      Hapus Peserta
+                    </Button>
                   </div>
                   <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                     <div className="min-w-0">
@@ -305,6 +321,49 @@ export function ManagedParticipantsList({ initialParticipants }: ManagedParticip
           ))}
         </ul>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="Hapus Pendaftaran Peserta?"
+        description={
+          deleteTarget
+            ? `Pendaftaran "${deleteTarget.fullName || deleteTarget.email}" pada lomba "${deleteTarget.competitionName}" beserta data pembayaran & karya terkait akan dihapus permanen.`
+            : ''
+        }
+        confirmText="Ya, Hapus Peserta"
+        variant="destructive"
+        isLoading={Boolean(deletingRegId)}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          const target = deleteTarget;
+          setAlert(null);
+          setDeletingRegId(target.registrationId);
+          try {
+            const res = await deleteParticipantRegistrationAction({
+              registrationId: target.registrationId,
+            });
+            if (!res.success) {
+              setAlert({ type: 'error', message: res.error || 'Peserta gagal dihapus.' });
+              setDeleteTarget(null);
+              return;
+            }
+            setParticipants((prev) =>
+              prev.filter((item) => item.registrationId !== target.registrationId),
+            );
+            setAlert({
+              type: 'success',
+              message: res.message || 'Peserta berhasil dihapus.',
+            });
+            setDeleteTarget(null);
+          } catch {
+            setAlert({ type: 'error', message: 'Peserta gagal dihapus. Coba lagi.' });
+            setDeleteTarget(null);
+          } finally {
+            setDeletingRegId(null);
+          }
+        }}
+      />
     </div>
   );
 }

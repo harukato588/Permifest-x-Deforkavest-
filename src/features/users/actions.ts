@@ -9,6 +9,7 @@ import { isExtensionMimeMatching, sanitizeFilename } from '@/features/storage/sc
 import { z } from 'zod';
 import {
   CreateUserAsAdminSchema,
+  DeleteParticipantRegistrationSchema,
   DeleteUserAsAdminSchema,
   GrantUserRoleSchema,
   KtmUploadConfirmationSchema,
@@ -830,4 +831,92 @@ export async function deleteUserAsAdminAction(rawInput: unknown) {
   revalidatePath('/dashboard/admin/pengguna');
   revalidatePath('/dashboard/admin/peserta');
   return { success: true, message: `Akun ${target.full_name || target.email} berhasil dihapus.` };
+}
+
+export async function deleteParticipantRegistrationAction(rawInput: unknown) {
+  const parsed = DeleteParticipantRegistrationSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0]?.message || 'ID pendaftaran tidak valid.' };
+  }
+
+  const actor = await requirePermission('registrations.update');
+  const admin = createAdminClient();
+
+  const { data: registration, error: regError } = await admin
+    .from('registrations')
+    .select('id, user_id, competition_id, team_id')
+    .eq('id', parsed.data.registrationId)
+    .maybeSingle();
+
+  if (regError || !registration) {
+    return { success: false, error: 'Data pendaftaran peserta tidak ditemukan.' };
+  }
+
+  if (actor.role !== 'super_admin') {
+    const { data: panitiaRoles } = await admin
+      .from('user_roles')
+      .select('competition_id, roles!user_roles_role_id_fkey(key)')
+      .eq('user_id', actor.id);
+
+    const hasAccess = (panitiaRoles ?? []).some((row) => {
+      const roleKey = (row.roles as { key?: string } | null)?.key;
+      if (roleKey !== 'panitia' && roleKey !== 'super_admin') return false;
+      return row.competition_id === null || row.competition_id === registration.competition_id;
+    });
+
+    if (!hasAccess) {
+      return { success: false, error: 'Anda tidak memiliki akses untuk menghapus peserta pada lomba ini.' };
+    }
+  }
+
+  const { data: targetUser } = await admin
+    .from('users')
+    .select('full_name, email')
+    .eq('id', registration.user_id)
+    .maybeSingle();
+
+  const { error: deleteRegError } = await admin
+    .from('registrations')
+    .delete()
+    .eq('id', registration.id);
+
+  if (deleteRegError) {
+    return { success: false, error: `Peserta gagal dihapus: ${deleteRegError.message}` };
+  }
+
+  if (registration.team_id) {
+    const { count: remainingTeamRegs } = await admin
+      .from('registrations')
+      .select('id', { count: 'exact', head: true })
+      .eq('team_id', registration.team_id);
+
+    if ((remainingTeamRegs ?? 0) === 0) {
+      await admin.from('teams').delete().eq('id', registration.team_id);
+    }
+  }
+
+  await admin.from('audit_logs').insert({
+    actor_id: actor.id,
+    actor_role: actor.role,
+    action: 'registration.delete',
+    entity_type: 'registrations',
+    entity_id: registration.id,
+    competition_id: registration.competition_id,
+    payload: {
+      user_id: registration.user_id,
+      email: targetUser?.email ?? null,
+      full_name: targetUser?.full_name ?? null,
+    },
+  });
+
+  revalidatePath('/dashboard/admin/peserta');
+  revalidatePath('/dashboard/admin/pembayaran');
+  revalidatePath('/dashboard/admin/submission');
+  revalidatePath('/dashboard/admin/penilaian');
+  revalidatePath('/dashboard/admin');
+
+  return {
+    success: true,
+    message: `Peserta ${targetUser?.full_name || targetUser?.email || ''} berhasil dihapus.`,
+  };
 }
