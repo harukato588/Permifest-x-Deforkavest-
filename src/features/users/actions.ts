@@ -124,7 +124,10 @@ export async function createKtmUploadUrlAction(rawInput: unknown) {
     return { success: false, error: 'Status pendidikan gagal diperiksa. Coba lagi.' };
   }
   if (profile?.education_level !== 'mahasiswa') {
-    return { success: false, error: 'Unggah KTM hanya tersedia untuk peserta berstatus mahasiswa.' };
+    return {
+      success: false,
+      error: 'Status pendidikan "Mahasiswa" belum tersimpan. Klik tombol "Simpan profil" di atas terlebih dahulu, lalu kirim ulang KTM.',
+    };
   }
 
   const { data: existing, error: existingError } = await admin
