@@ -52,31 +52,24 @@ export function DashboardLayout({
   breadcrumbs,
 }: DashboardLayoutProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    if (typeof window !== 'undefined') {
+      return (localStorage.getItem('permifest_admin_theme') as 'dark' | 'light' | null) || 'dark';
+    }
+    return 'dark';
+  });
   const pathname = usePathname();
   const router = useRouter();
   const { currentUser, logout } = useAppStore();
 
-  // Sinkronisasi tema dengan localStorage dan DOM class
+  // Sinkronisasi kelas DOM tema tanpa memicu re-render
   useEffect(() => {
-    const saved =
-      (localStorage.getItem('permifest_admin_theme') as 'dark' | 'light' | null) ||
-      'dark';
-
-    const timer = setTimeout(() => {
-      setTheme(saved);
-      if (saved === 'dark') {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
-    }, 0);
-
-    return () => {
-      clearTimeout(timer);
+    if (theme === 'light') {
+      document.documentElement.classList.remove('dark');
+    } else {
       document.documentElement.classList.add('dark');
-    };
-  }, []);
+    }
+  }, [theme]);
 
   const toggleTheme = () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
@@ -153,7 +146,7 @@ export function DashboardLayout({
       {mobileSidebarOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/75"
             onClick={() => setMobileSidebarOpen(false)}
           />
           <div className="relative flex-1 flex flex-col max-w-xs w-full bg-card">
@@ -165,7 +158,7 @@ export function DashboardLayout({
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Header Bar (Ramping & Bersih) */}
-        <header className="h-14 border-b border-border bg-card/85 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between shrink-0">
+        <header className="h-14 border-b border-border bg-card/95 px-4 sm:px-6 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"

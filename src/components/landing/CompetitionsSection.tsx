@@ -34,12 +34,12 @@ const DEFAULT_COMPETITIONS: CompetitionDisplayItem[] = [
     categoryType: 'gold',
     categoryLabel: 'Akademik',
     iconBg: '#6CC4FF',
-    desc: 'Rancang pengalaman yang enak dipakai, dari riset sampai prototipe interaktif.',
-    formatText: 'Individu · Desain Figma',
+    desc: 'Smart Campus & Academic Decision Support (Sistem Kampus Cerdas): Pemanfaatan solusi digital untuk membantu sivitas akademika mengakses layanan kampus, memahami informasi, mengambil keputusan, dan menjalankan aktivitas kampus secara lebih efektif, terintegrasi, dan berorientasi pada kebutuhan pengguna.',
+    formatText: 'Individu · Desain Figma & Dokumen',
     feeText: 'Rp 25.000',
     registrationFee: 25000,
     participationType: 'Individu (1 orang)',
-    allowedFormat: 'Figma Prototype URL & Case Study PDF',
+    allowedFormat: 'Tautan Figma & Dokumen Penjelasan Prototipe (PDF/DOCX)',
   },
   {
     id: 'c3333333-3333-3333-3333-333333333333',
@@ -49,7 +49,7 @@ const DEFAULT_COMPETITIONS: CompetitionDisplayItem[] = [
     categoryType: 'gold',
     categoryLabel: 'Akademik',
     iconBg: '#E6C978',
-    desc: 'Susun arsitektur sistem yang kuat, rapi, terukur, dan siap tumbuh.',
+    desc: 'Building Secure Digital Ecosystems: Innovating IT System Architecture for a Resilient Cyber Future.',
     formatText: 'Tim (1–3 orang) · Proposal PDF',
     feeText: 'Rp 50.000',
     registrationFee: 50000,
@@ -64,11 +64,11 @@ const DEFAULT_COMPETITIONS: CompetitionDisplayItem[] = [
     categoryType: 'gold',
     categoryLabel: 'Akademik',
     iconBg: '#C4F15A',
-    desc: 'Tulis gagasanmu soal keamanan siber dan ketahanan digital secara tajam dan solutif.',
-    formatText: 'Individu · Naskah PDF',
+    desc: 'Penguatan Ketahanan dan Keamanan Siber dalam Mewujudkan Ekosistem Digital Nasional yang Aman dan Tangguh',
+    formatText: 'Individu / Tim (maks 2) · Naskah PDF',
     feeText: 'Rp 25.000',
     registrationFee: 25000,
-    participationType: 'Individu (1 orang)',
+    participationType: 'Individu / Tim (1–2 orang)',
     allowedFormat: 'Naskah Esai Ilmiah (.pdf, maks 15MB)',
   },
 ];
@@ -115,9 +115,11 @@ export function CompetitionsSection({
     return initialCompetitions.map((comp, idx) => {
       const isAcademic = comp.type === 'academic';
       const partTypeLabel =
-        comp.participation_type === 'individual'
-          ? 'Individu (1 orang)'
-          : `Tim (${comp.min_team_size || 1}–${comp.max_team_size || 3} orang)`;
+        comp.slug === 'esai' || comp.category === 'esai'
+          ? 'Individu / Tim (1–2 orang)'
+          : comp.participation_type === 'individual'
+            ? 'Individu (1 orang)'
+            : `Tim (${comp.min_team_size || 1}–${comp.max_team_size || 3} orang)`;
 
       const allowedFormatStr =
         comp.submission_config?.allowedTypes?.length

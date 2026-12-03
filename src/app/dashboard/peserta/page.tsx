@@ -1,6 +1,5 @@
-'use client';
-
 import React from 'react';
+import { connection } from 'next/server';
 import Link from 'next/link';
 import { DashboardLayout } from '@/components/layout/dashboard-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,31 +7,52 @@ import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { StatusStepper, StepItem } from '@/components/dashboard/StatusStepper';
 import { EmptyState } from '@/components/dashboard/EmptyState';
-import { useAppStore } from '@/lib/store';
+import { requireUser } from '@/lib/auth/session';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { getMyRegistrations } from '@/features/registrations/queries';
+import { getMySubmissionsQuery } from '@/features/submissions/queries';
 import { formatCurrency, formatDateShort } from '@/lib/utils';
-import { 
-  Trophy, 
-  CreditCard, 
-  UploadSimple, 
-  CheckCircle, 
-  ArrowRight, 
-  WarningCircle, 
+import {
+  Trophy,
+  CreditCard,
+  UploadSimple,
+  CheckCircle,
+  ArrowRight,
+  WarningCircle,
   Sparkle,
-  FileText
-} from '@phosphor-icons/react';
+  FileText,
+} from '@phosphor-icons/react/dist/ssr';
 
-export default function PesertaOverviewPage() {
-  const { currentUser, registrations, submissions, announcements } = useAppStore();
+export const instant = false;
 
-  const myRegistrations = registrations.filter((r) => r.user_id === currentUser.id);
-  const mySubmissions = submissions.filter((s) => s.registration?.user_id === currentUser.id);
-  const pendingPayments = myRegistrations.filter((r) => r.payment && r.payment.status !== 'verified');
-  const verifiedRegistrations = myRegistrations.filter((r) => r.status === 'verified' || r.payment?.status === 'verified');
+export default async function PesertaOverviewPage() {
+  await connection();
+  const [user, myRegistrations, mySubmissions, announcementsRes] = await Promise.all([
+    requireUser(),
+    getMyRegistrations(),
+    getMySubmissionsQuery(),
+    createAdminClient()
+      .from('announcements')
+      .select('id, title, body, published_at, created_at')
+      .not('published_at', 'is', null)
+      .order('published_at', { ascending: false })
+      .limit(3),
+  ]);
+
+  const announcements = announcementsRes.data || [];
+  const pendingPayments = myRegistrations.filter(
+    (r) => r.payment && r.payment.status !== 'verified'
+  );
+  const verifiedRegistrations = myRegistrations.filter(
+    (r) => r.status === 'registered' || r.payment?.status === 'verified'
+  );
 
   // Menghitung status alur peserta untuk Stepper
   const hasRegistered = myRegistrations.length > 0;
-  const hasPaid = myRegistrations.some((r) => r.payment?.status === 'uploaded' || r.payment?.status === 'verified');
-  const isVerified = myRegistrations.some((r) => r.payment?.status === 'verified');
+  const hasUploadedProof = myRegistrations.some(
+    (r) => r.payment?.status === 'pending_review' || r.payment?.status === 'verified'
+  );
+  const isVerified = verifiedRegistrations.length > 0;
   const hasSubmitted = mySubmissions.length > 0;
 
   const journeySteps: StepItem[] = [
@@ -45,19 +65,25 @@ export default function PesertaOverviewPage() {
     {
       id: 'step-2',
       label: 'Bayar QRIS',
-      description: hasPaid ? 'Bukti Terunggah' : 'Unggah Bukti',
-      state: isVerified ? 'completed' : hasPaid ? 'current' : hasRegistered ? 'current' : 'pending',
+      description: hasUploadedProof ? 'Bukti Terunggah' : 'Unggah Bukti',
+      state: isVerified
+        ? 'completed'
+        : hasUploadedProof
+          ? 'completed'
+          : hasRegistered
+            ? 'current'
+            : 'pending',
     },
     {
       id: 'step-3',
       label: 'Verifikasi',
       description: isVerified ? 'Disetujui' : 'Menunggu Panitia',
-      state: isVerified ? 'completed' : hasPaid ? 'current' : 'pending',
+      state: isVerified ? 'completed' : hasUploadedProof ? 'current' : 'pending',
     },
     {
       id: 'step-4',
-      label: 'Karya / Match',
-      description: hasSubmitted ? 'Karya Terkirim' : 'Sebelum Deadline',
+      label: 'Karya',
+      description: hasSubmitted ? `${mySubmissions.length} Karya Terkirim` : 'Sebelum Deadline',
       state: hasSubmitted ? 'completed' : isVerified ? 'current' : 'pending',
     },
     {
@@ -69,8 +95,8 @@ export default function PesertaOverviewPage() {
   ];
 
   return (
-    <DashboardLayout 
-      title={`Selamat Datang, ${currentUser.full_name}`}
+    <DashboardLayout
+      title={`Selamat Datang, ${user.full_name || user.email}`}
       subtitle="Pantau alur kompetisi, pembayaran, verifikasi, dan unggah karya Anda dalam satu tempat."
     >
       {/* Alur Kompetisi Peserta (Status Stepper) */}
@@ -87,7 +113,7 @@ export default function PesertaOverviewPage() {
         </CardContent>
       </Card>
 
-      {/* Action Card: Langkah Berikutnya (Dominan sesuai UI Kit) */}
+      {/* Action Card: Langkah Berikutnya */}
       {pendingPayments.length > 0 ? (
         <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
@@ -105,7 +131,7 @@ export default function PesertaOverviewPage() {
           </div>
           <Link href="/dashboard/peserta/pembayaran" className="shrink-0 w-full sm:w-auto">
             <Button size="sm" variant="primary" className="w-full sm:w-auto">
-              Unggah Bukti Transfer
+              Lihat Pembayaran
             </Button>
           </Link>
         </div>
@@ -120,7 +146,7 @@ export default function PesertaOverviewPage() {
                 Langkah Berikutnya: Kumpulkan Karya Anda
               </h4>
               <p className="text-xs text-muted-foreground mt-1 max-w-xl leading-relaxed">
-                Pembayaran Anda telah diverifikasi! Anda kini dapat mengumpulkan dokumen karya (.pdf/.docx) atau tautan Figma sebelum deadline tahap penyisihan.
+                Pembayaran Anda telah diverifikasi! Anda kini dapat mengumpulkan dokumen karya (.pdf/.docx/.zip) atau tautan Figma sebelum deadline tahap penyisihan.
               </p>
             </div>
           </div>
@@ -168,12 +194,12 @@ export default function PesertaOverviewPage() {
           <CardContent className="p-5 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground font-medium">Karya Terkumpul</p>
-              <h3 className="text-2xl font-bold font-mono text-support-lime mt-1 tabular-nums">
+              <h3 className="text-2xl font-bold font-mono text-emerald-500 mt-1 tabular-nums">
                 {mySubmissions.length}
               </h3>
               <p className="text-[10px] text-muted-foreground mt-0.5">Tahap penyisihan/final</p>
             </div>
-            <div className="p-3 rounded-xl bg-support-lime/10 text-support-lime border border-support-lime/20">
+            <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
               <UploadSimple size={22} weight="bold" />
             </div>
           </CardContent>
@@ -184,10 +210,12 @@ export default function PesertaOverviewPage() {
             <div>
               <p className="text-xs text-muted-foreground font-medium">Status Akun</p>
               <div className="mt-1 flex items-center gap-1.5 text-xs font-bold text-foreground">
-                <CheckCircle size={16} weight="fill" className="text-support-lime" />
-                <span>Email Terverifikasi</span>
+                <CheckCircle size={16} weight="fill" className="text-emerald-500" />
+                <span>Akun Aktif</span>
               </div>
-              <p className="text-[10px] text-muted-foreground mt-0.5 font-mono">{currentUser.email}</p>
+              <p className="text-[10px] text-muted-foreground mt-0.5 font-mono truncate max-w-[160px]">
+                {user.email}
+              </p>
             </div>
             <div className="p-3 rounded-xl bg-muted text-muted-foreground border border-border">
               <FileText size={22} weight="bold" />
@@ -228,23 +256,32 @@ export default function PesertaOverviewPage() {
           ) : (
             <div className="divide-y divide-border">
               {myRegistrations.map((reg) => (
-                <div key={reg.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div
+                  key={reg.id}
+                  className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h4 className="text-sm font-bold text-foreground">{reg.competition?.name}</h4>
+                      <h4 className="text-sm font-bold text-foreground">
+                        {reg.competition?.name || 'Kompetisi'}
+                      </h4>
                       <StatusBadge status={reg.status} domain="registration" />
-                      {reg.payment && (
-                        <StatusBadge 
-                          status={reg.payment.status} 
-                          domain="payment" 
-                          customLabel={`Bayar: ${reg.payment.status === 'verified' ? 'Lunas' : reg.payment.status === 'uploaded' ? 'Menunggu Review' : 'Perlu Bukti'}`} 
-                        />
-                      )}
+                      {reg.payment && <StatusBadge status={reg.payment.status} domain="payment" />}
                     </div>
                     <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-3">
-                      <span>Kategori: <strong className="text-foreground">{reg.competition?.type === 'academic' ? 'Akademik' : 'E-Sport'}</strong></span>
+                      <span>
+                        Kategori:{' '}
+                        <strong className="text-foreground">
+                          {reg.competition?.kind === 'academic' ? 'Akademik' : 'Kompetisi'}
+                        </strong>
+                      </span>
                       <span>•</span>
-                      <span>Biaya: <strong className="font-mono text-foreground">{formatCurrency(reg.competition?.registration_fee || 0)}</strong></span>
+                      <span>
+                        Biaya:{' '}
+                        <strong className="font-mono text-foreground">
+                          {formatCurrency(reg.competition?.registration_fee || 0)}
+                        </strong>
+                      </span>
                       <span>•</span>
                       <span>Didaftar: {formatDateShort(reg.registered_at)}</span>
                     </div>
@@ -256,13 +293,17 @@ export default function PesertaOverviewPage() {
                         Detail Bayar
                       </Button>
                     </Link>
-                    {reg.competition?.submission_config.allowedTypes.length ? (
+                    {reg.competition?.kind === 'academic' && (
                       <Link href="/dashboard/peserta/submission">
-                        <Button size="sm" variant="primary" rightIcon={<ArrowRight size={14} weight="bold" />}>
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          rightIcon={<ArrowRight size={14} weight="bold" />}
+                        >
                           Kumpul Karya
                         </Button>
                       </Link>
-                    ) : null}
+                    )}
                   </div>
                 </div>
               ))}
@@ -275,18 +316,29 @@ export default function PesertaOverviewPage() {
       <Card>
         <CardHeader>
           <CardTitle>Warta &amp; Pengumuman Resmi</CardTitle>
-          <p className="text-xs text-muted-foreground">Siaran penting dari panitia pelaksana kompetisi</p>
+          <p className="text-xs text-muted-foreground">
+            Siaran penting dari panitia pelaksana kompetisi
+          </p>
         </CardHeader>
         <CardContent className="space-y-3">
-          {announcements.slice(0, 3).map((ann) => (
-            <div key={ann.id} className="p-4 rounded-xl bg-muted/40 border border-border text-xs space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-foreground text-sm">{ann.title}</span>
-                <span className="text-muted-foreground font-mono text-[10px]">{formatDateShort(ann.published_at)}</span>
+          {announcements.length === 0 ? (
+            <p className="text-xs text-muted-foreground">Belum ada pengumuman terbaru.</p>
+          ) : (
+            announcements.map((ann) => (
+              <div
+                key={ann.id}
+                className="p-4 rounded-xl bg-muted/40 border border-border text-xs space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-foreground text-sm">{ann.title}</span>
+                  <span className="text-muted-foreground font-mono text-[10px]">
+                    {formatDateShort(ann.published_at || ann.created_at)}
+                  </span>
+                </div>
+                <p className="text-muted-foreground leading-relaxed line-clamp-2">{ann.body}</p>
               </div>
-              <p className="text-muted-foreground leading-relaxed line-clamp-2">{ann.excerpt || ann.content}</p>
-            </div>
-          ))}
+            ))
+          )}
         </CardContent>
       </Card>
     </DashboardLayout>

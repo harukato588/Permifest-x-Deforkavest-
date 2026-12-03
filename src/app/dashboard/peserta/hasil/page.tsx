@@ -1,34 +1,31 @@
-'use client';
-
 import React from 'react';
 import Link from 'next/link';
 import { DashboardLayout } from '@/components/layout/dashboard-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useAppStore } from '@/lib/store';
+import { getMyPublishedResults } from '@/features/judging/queries';
 import { formatDateShort } from '@/lib/utils';
-import { Trophy, Medal, Megaphone, ArrowRight, Sparkle, SealCheck } from '@phosphor-icons/react';
-import { MOCK_LEADERBOARDS } from '@/lib/mock-data';
+import {
+  Trophy,
+  Medal,
+  Megaphone,
+  ArrowRight,
+  Sparkle,
+  SealCheck,
+} from '@phosphor-icons/react/dist/ssr';
 
-export default function PesertaHasilPage() {
-  const { currentUser, registrations, announcements } = useAppStore();
-  const myRegistrations = registrations.filter((r) => r.user_id === currentUser.id);
+export const instant = false;
 
-  // Cocokkan data peserta dengan peringkat hasil akhir yang dirilis
-  const myResults = currentUser?.full_name
-    ? MOCK_LEADERBOARDS.filter((l) =>
-        l.participant_name.toLowerCase().includes(currentUser.full_name.toLowerCase())
-      )
-    : [];
+export default async function PesertaHasilPage() {
+  const { myResults, announcements } = await getMyPublishedResults();
 
   return (
-    <DashboardLayout 
-      title="Hasil Akhir & Pengumuman" 
-      subtitle="Pantau status kelulusan babak penyisihan dan klasemen akhir resmi perlombaan."
+    <DashboardLayout
+      title="Hasil Akhir & Pengumuman"
+      subtitle="Pantau status kelulusan dan klasemen akhir resmi perlombaan yang telah dirilis panitia."
     >
       <div className="space-y-6">
-        
         {/* Banner Klasemen Resmi */}
         <div className="p-6 rounded-2xl bg-muted/40 border border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
@@ -43,92 +40,100 @@ export default function PesertaHasilPage() {
                 <Badge variant="gold">RESMI</Badge>
               </div>
               <p className="text-xs text-muted-foreground mt-1 max-w-xl leading-relaxed">
-                Hasil akhir telah disahkan dan dikunci oleh panitia. Seluruh peserta yang berpartisipasi berhak mengunduh sertifikat digital.
+                Seluruh nilai akhir yang ditampilkan telah melalui proses penilaian dewan juri, penguncian skor, dan verifikasi panitia pelaksana.
               </p>
             </div>
           </div>
-          <Link href="/leaderboard" className="shrink-0 w-full sm:w-auto">
-            <Button variant="primary" size="sm" rightIcon={<ArrowRight size={14} weight="bold" />} className="w-full sm:w-auto">
+
+          <Link href="/leaderboard" className="shrink-0">
+            <Button variant="primary" size="sm" rightIcon={<ArrowRight size={14} weight="bold" />}>
               Buka Leaderboard Publik
             </Button>
           </Link>
         </div>
 
-        {/* Status Capaian Peserta (Sesuai Aturan Emas: Tanpa Menampilkan Nilai/Komentar Juri) */}
+        {/* Status Hasil Peserta */}
         <Card>
           <CardHeader>
-            <CardTitle>Capaian Perlombaan Anda</CardTitle>
-            <p className="text-xs text-muted-foreground">
-              Rekapitulasi status babak akhir yang telah dipublikasikan panitia
-            </p>
+            <CardTitle className="flex items-center gap-2">
+              <Medal size={20} className="text-amber-500" weight="fill" />
+              Status Capaian &amp; Peringkat Anda
+            </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {myRegistrations.length === 0 ? (
-              <p className="text-xs text-muted-foreground italic text-center py-6">
-                Belum ada data kompetisi yang Anda ikuti.
-              </p>
+          <CardContent>
+            {myResults.length === 0 ? (
+              <div className="text-center py-8 space-y-2">
+                <Sparkle size={28} className="text-muted-foreground mx-auto" />
+                <p className="text-sm font-medium text-foreground">
+                  Hasil resmi kompetisi belum dirilis untuk pendaftaran Anda.
+                </p>
+                <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                  Apabila masa penilaian dewan juri telah selesai dan panitia merilis hasil resmi, peringkat akhir Anda akan langsung tampil di sini.
+                </p>
+              </div>
             ) : (
-              myRegistrations.map((reg) => {
-                const matchedEntry = myResults.find((r) => r.category === reg.competition?.category);
-
-                return (
+              <div className="divide-y divide-border">
+                {myResults.map((res) => (
                   <div
-                    key={reg.id}
-                    className="p-4 rounded-xl bg-card border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    key={`${res.stage_id}:${res.registration_id}`}
+                    className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h4 className="text-sm font-bold text-foreground">{reg.competition?.name}</h4>
-                        <Badge variant="primary">{reg.competition?.type === 'academic' ? 'Akademik' : 'E-Sport'}</Badge>
+                      <div className="flex items-center gap-2 mb-1">
+                        <Badge variant="primary">{res.competition_name}</Badge>
+                        <Badge variant="neutral" size="sm">
+                          {res.stage_name}
+                        </Badge>
+                        <span className="text-xs font-mono font-bold text-amber-500 flex items-center gap-1">
+                          <SealCheck size={14} weight="fill" /> Peringkat #{res.rank}
+                        </span>
                       </div>
-                      <div className="text-xs text-muted-foreground mt-1 flex items-center gap-2">
-                        <span>Status Partisipasi:</span>
-                        <strong className="text-foreground">Terdaftar &amp; Berkas Terverifikasi</strong>
-                      </div>
+                      <h4 className="text-sm font-bold text-foreground">
+                        {res.participant_name} ({res.institution})
+                      </h4>
                     </div>
-
-                    <div className="text-left sm:text-right shrink-0">
-                      {matchedEntry ? (
-                        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[var(--brand-gold)]/15 border border-[var(--brand-gold)]/30 text-[var(--brand-gold-soft)] font-bold text-xs">
-                          <Medal size={16} weight="fill" />
-                          <span>Peringkat #{matchedEntry.rank}: {matchedEntry.notes || 'Juara'}</span>
-                        </div>
-                      ) : (
-                        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-muted text-muted-foreground text-xs font-medium border border-border">
-                          <SealCheck size={16} className="text-primary" />
-                          <span>Tahap Penilaian Berjalan</span>
-                        </div>
-                      )}
+                    <div className="text-left sm:text-right">
+                      <span className="text-[11px] text-muted-foreground block">Nilai Akhir</span>
+                      <span className="text-lg font-bold font-mono text-primary tabular-nums">
+                        {res.final_score} / 100
+                      </span>
                     </div>
                   </div>
-                );
-              })
+                ))}
+              </div>
             )}
           </CardContent>
         </Card>
 
-        {/* Pengumuman & Berita Terkini */}
+        {/* Pengumuman & Siaran Resmi */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Megaphone size={18} className="text-primary" />
-              <span>Surat Edaran &amp; Pengumuman Kepanitiaan</span>
+            <CardTitle className="flex items-center gap-2">
+              <Megaphone size={20} className="text-primary" weight="duotone" />
+              Pengumuman &amp; Warta Lomba
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            {announcements.map((ann) => (
-              <div key={ann.id} className="p-4 rounded-xl bg-muted/40 border border-border space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-foreground text-sm">{ann.title}</span>
-                  <span className="text-muted-foreground font-mono text-[10px]">{formatDateShort(ann.published_at)}</span>
+            {announcements.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Belum ada pengumuman terbaru.</p>
+            ) : (
+              announcements.map((ann) => (
+                <div
+                  key={ann.id}
+                  className="p-4 rounded-xl bg-muted/40 border border-border space-y-1.5 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-bold text-foreground text-sm">{ann.title}</h4>
+                    <span className="text-muted-foreground font-mono text-[10px]">
+                      {formatDateShort(ann.published_at)}
+                    </span>
+                  </div>
+                  <p className="text-muted-foreground leading-relaxed whitespace-pre-line">
+                    {ann.body}
+                  </p>
                 </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">{ann.content}</p>
-                <div className="text-[11px] text-primary font-medium flex items-center gap-1 mt-1">
-                  <Sparkle size={12} weight="fill" />
-                  <span>Diterbitkan oleh: {ann.author_name}</span>
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </CardContent>
         </Card>
       </div>

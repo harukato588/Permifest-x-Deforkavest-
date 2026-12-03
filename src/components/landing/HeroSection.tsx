@@ -63,14 +63,6 @@ export function HeroSection() {
               >
                 Daftar sekarang
               </SakugaButton>
-
-              <SakugaButton
-                href="#panduan"
-                variant="secondary"
-                size="lg"
-              >
-                Panduan pendaftaran
-              </SakugaButton>
             </div>
           </div>
 
@@ -84,7 +76,7 @@ export function HeroSection() {
               }}
             />
 
-            {/* ── Floating Badge 1: 5 Cabang Lomba (Kiri Atas) ── */}
+            {/* ── Floating Badge 1: 3 Cabang Lomba (Kiri Atas) ── */}
             <div className="absolute top-0 -left-2 sm:-left-6 z-20 px-3.5 py-2 rounded-2xl bg-[#140D33]/95 border-2 border-[#2E2266] shadow-[4px_4px_0px_#0B0720] flex items-center gap-3 transition-transform duration-200 hover:scale-105 select-none cursor-default">
               <div className="w-8 h-8 rounded-xl bg-[#9B6BF2]/20 border border-[#9B6BF2]/40 flex items-center justify-center text-[#9B6BF2] shrink-0">
                 <GameController size={20} weight="duotone" />
@@ -94,7 +86,7 @@ export function HeroSection() {
                   {compCount} Cabang Lomba
                 </span>
                 <span className="block text-[10px] text-[#6CC4FF] font-semibold mt-1">
-                  Akademik &amp; E-Sport
+                  Kompetisi Akademik
                 </span>
               </div>
             </div>
@@ -121,9 +113,9 @@ export function HeroSection() {
                 alt="Ilustrasi Resmi Permifest x Deforkafest 2026"
                 width={640}
                 height={640}
-                loading="lazy"
-                
-                className="w-full h-auto max-h-[520px] lg:max-h-[580px] object-contain drop-shadow-[0_24px_48px_rgba(0,0,0,0.6)] select-none pointer-events-none"
+                priority
+                sizes="(max-width: 1024px) 100vw, 620px"
+                className="w-full h-auto max-h-[520px] lg:max-h-[580px] object-contain select-none pointer-events-none"
               />
             </div>
           </div>

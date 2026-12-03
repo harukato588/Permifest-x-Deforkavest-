@@ -1,6 +1,5 @@
-'use client';
-
 import React from 'react';
+import { connection } from 'next/server';
 import Link from 'next/link';
 import { DashboardLayout } from '@/components/layout/dashboard-layout';
 import { Card } from '@/components/ui/card';
@@ -8,18 +7,26 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { EmptyState } from '@/components/dashboard/EmptyState';
-import { useAppStore } from '@/lib/store';
+import { getMyRegistrations } from '@/features/registrations/queries';
 import { formatCurrency, formatDateShort } from '@/lib/utils';
-import { Trophy, ArrowRight, UploadSimple, CreditCard, ArrowSquareOut } from '@phosphor-icons/react';
+import {
+  Trophy,
+  ArrowRight,
+  UploadSimple,
+  CreditCard,
+  ArrowSquareOut,
+} from '@phosphor-icons/react/dist/ssr';
 
-export default function PesertaKompetisiPage() {
-  const { currentUser, registrations } = useAppStore();
-  const myRegistrations = registrations.filter((r) => r.user_id === currentUser.id);
+export const instant = false;
+
+export default async function PesertaKompetisiPage() {
+  await connection();
+  const myRegistrations = await getMyRegistrations();
 
   return (
-    <DashboardLayout 
-      title="Kompetisi Saya" 
-      subtitle="Daftar kompetisi yang telah Anda ikuti beserta status administrasi, rincian tim, dan akses teknis."
+    <DashboardLayout
+      title="Kompetisi Saya"
+      subtitle="Daftar kompetisi yang telah Anda ikuti beserta status administrasi, rincian pendaftaran, dan akses teknis."
     >
       <div className="space-y-6">
         {myRegistrations.length === 0 ? (
@@ -37,7 +44,7 @@ export default function PesertaKompetisiPage() {
           <div className="grid grid-cols-1 gap-6">
             {myRegistrations.map((reg) => {
               const comp = reg.competition;
-              const hasSubmission = comp?.submission_config.allowedTypes.length;
+              const isAcademic = comp?.kind === 'academic';
 
               return (
                 <Card key={reg.id} className="overflow-hidden">
@@ -46,13 +53,16 @@ export default function PesertaKompetisiPage() {
                       <div>
                         <div className="flex flex-wrap items-center gap-2 mb-2">
                           <StatusBadge status={reg.status} domain="registration" />
-                          <Badge variant="primary">{comp?.type === 'academic' ? 'Akademik' : 'E-Sport'}</Badge>
-                          <Badge variant="neutral">{comp?.participation_type === 'team' ? 'Beregu / Tim' : 'Individu'}</Badge>
+                          <Badge variant="primary">
+                            {isAcademic ? 'Akademik' : 'Kompetisi'}
+                          </Badge>
+                          <Badge variant="neutral">
+                            {comp?.participation_type === 'team' ? 'Beregu / Tim' : 'Individu'}
+                          </Badge>
                         </div>
                         <h3 className="text-xl font-bold text-foreground font-[family-name:var(--font-bricolage)]">
-                          {comp?.name}
+                          {comp?.name || 'Kompetisi'}
                         </h3>
-                        <p className="text-xs text-muted-foreground mt-1">Tema: <strong className="text-foreground">{comp?.theme}</strong></p>
                       </div>
 
                       <div className="text-left sm:text-right">
@@ -67,7 +77,9 @@ export default function PesertaKompetisiPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5 p-4 rounded-xl bg-muted/40 border border-border text-xs">
                       <div>
                         <span className="text-muted-foreground block text-[11px]">Tanggal Mendaftar:</span>
-                        <span className="text-foreground font-medium font-mono">{formatDateShort(reg.registered_at)}</span>
+                        <span className="text-foreground font-medium font-mono">
+                          {formatDateShort(reg.registered_at)}
+                        </span>
                       </div>
                       <div>
                         <span className="text-muted-foreground block text-[11px]">Status Pembayaran:</span>
@@ -75,13 +87,17 @@ export default function PesertaKompetisiPage() {
                           {reg.payment ? (
                             <StatusBadge status={reg.payment.status} domain="payment" />
                           ) : (
-                            <span className="text-[var(--success)] font-medium">Bebas Biaya</span>
+                            <span className="text-emerald-500 font-medium">Bebas Biaya</span>
                           )}
                         </div>
                       </div>
                       <div>
                         <span className="text-muted-foreground block text-[11px]">Bentuk Partisipasi:</span>
-                        <span className="text-foreground font-medium capitalize">{comp?.participation_type} ({comp?.min_team_size}-{comp?.max_team_size} org)</span>
+                        <span className="text-foreground font-medium capitalize">
+                          {comp?.participation_type === 'team'
+                            ? `Tim (${comp.min_team_size}-${comp.max_team_size} org)`
+                            : 'Individu (1 org)'}
+                        </span>
                       </div>
                     </div>
 
@@ -94,7 +110,9 @@ export default function PesertaKompetisiPage() {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                           {Object.entries(reg.form_data).map(([key, val]) => (
                             <div key={key} className="flex items-baseline gap-1.5">
-                              <span className="text-muted-foreground capitalize shrink-0">{key.replace('_', ' ')}:</span>
+                              <span className="text-muted-foreground capitalize shrink-0">
+                                {key.replace(/_/g, ' ')}:
+                              </span>
                               <span className="text-foreground font-mono truncate">{String(val)}</span>
                             </div>
                           ))}
@@ -105,7 +123,7 @@ export default function PesertaKompetisiPage() {
 
                   <div className="p-4 bg-muted/30 border-t border-border flex flex-wrap items-center justify-between gap-3">
                     <Link
-                      href={`/kompetisi/${comp?.slug}`}
+                      href={`/kompetisi/${comp?.slug || ''}`}
                       className="text-xs text-primary hover:underline flex items-center gap-1 font-medium"
                     >
                       <span>Buka Panduan &amp; Regulasi Lomba</span>
@@ -113,19 +131,13 @@ export default function PesertaKompetisiPage() {
                     </Link>
 
                     <div className="flex items-center gap-2">
-                      <Link href={`/dashboard/peserta/kompetisi/${reg.id}`}>
-                        <Button size="sm" variant="outline">
-                          Detail Pendaftaran
-                        </Button>
-                      </Link>
-
                       <Link href="/dashboard/peserta/pembayaran">
                         <Button size="sm" variant="secondary" leftIcon={<CreditCard size={16} />}>
                           Rincian Bayar
                         </Button>
                       </Link>
 
-                      {hasSubmission ? (
+                      {isAcademic ? (
                         <Link href="/dashboard/peserta/submission">
                           <Button size="sm" variant="primary" leftIcon={<UploadSimple size={16} weight="bold" />}>
                             Kumpul Karya
@@ -134,7 +146,7 @@ export default function PesertaKompetisiPage() {
                       ) : (
                         <Link href="/dashboard/peserta/hasil">
                           <Button size="sm" variant="outline" rightIcon={<ArrowRight size={14} weight="bold" />}>
-                            Hasil Match
+                            Hasil Lomba
                           </Button>
                         </Link>
                       )}

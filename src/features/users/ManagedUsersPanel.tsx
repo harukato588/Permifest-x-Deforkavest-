@@ -172,6 +172,7 @@ export function ManagedUsersPanel({ initialUsers, competitions }: ManagedUsersPa
 
   const selectedUserCanChange = Boolean(selectedUser && selectedUser.id !== currentUser.id);
   const newRoleNeedsCompetition = newRole === 'juri' || newRole === 'panitia';
+  const newRoleRequiresCompetition = newRole === 'juri';
 
   const handleCreateUser = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -305,15 +306,21 @@ export function ManagedUsersPanel({ initialUsers, competitions }: ManagedUsersPa
           </div>
           {newRoleNeedsCompetition && (
             <div className="space-y-1.5 md:col-span-2">
-              <label htmlFor="new-user-competition" className="block text-sm font-medium text-foreground">Cakupan lomba</label>
+              <label htmlFor="new-user-competition" className="block text-sm font-medium text-foreground">
+                Cakupan lomba {newRole === 'panitia' ? '(opsional — kosongkan untuk semua lomba)' : ''}
+              </label>
               <select
                 id="new-user-competition"
-                required
+                required={newRoleRequiresCompetition}
                 value={newCompetitionId}
                 onChange={(event) => setNewCompetitionId(event.target.value)}
                 className="min-h-11 w-full cursor-pointer rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <option value="" disabled>Pilih lomba</option>
+                {newRole === 'panitia' ? (
+                  <option value="">Semua lomba (Global)</option>
+                ) : (
+                  <option value="" disabled>Pilih lomba</option>
+                )}
                 {competitions.map((competition) => (
                   <option key={competition.id} value={competition.id}>{competition.name}</option>
                 ))}
@@ -324,7 +331,7 @@ export function ManagedUsersPanel({ initialUsers, competitions }: ManagedUsersPa
             type="submit"
             variant="primary"
             className="min-h-11 cursor-pointer md:col-span-2 md:justify-self-start"
-            disabled={busy || (newRoleNeedsCompetition && !newCompetitionId)}
+            disabled={busy || (newRoleRequiresCompetition && !newCompetitionId)}
             isLoading={busy}
           >
             Buat pengguna
@@ -469,12 +476,17 @@ export function ManagedUsersPanel({ initialUsers, competitions }: ManagedUsersPa
           </p>
         ) : (
           <ul className="space-y-3">
-            {visibleUsers.map((user) => (
+            {visibleUsers.map((user, idx) => (
               <li key={user.id} className="rounded-lg border border-border bg-card p-4 sm:p-5">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0 space-y-3">
                     <div className="min-w-0">
-                      <h3 className="break-words font-semibold text-foreground">{user.fullName || 'Nama belum diisi'}</h3>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center justify-center min-w-7 h-6 px-2 rounded-md bg-muted border border-border text-xs font-mono font-bold text-muted-foreground">
+                          #{idx + 1}
+                        </span>
+                        <h3 className="break-words font-semibold text-foreground">{user.fullName || 'Nama belum diisi'}</h3>
+                      </div>
                       <p className="break-all text-sm text-muted-foreground">{user.email || 'Email belum tersedia'}</p>
                     </div>
                     <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">

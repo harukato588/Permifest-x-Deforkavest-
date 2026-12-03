@@ -3,7 +3,6 @@ import 'server-only';
 import { connection } from 'next/server';
 import type { AppRole } from '@/lib/auth/types';
 import { requirePermission, requireRole } from '@/lib/auth/session';
-import { createClient as createServerSupabase } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 export interface ParticipantProfileData {
@@ -327,7 +326,7 @@ export async function getManagedUsers(): Promise<ManagedUser[]> {
 export async function getRoleCompetitionOptions(): Promise<RoleCompetitionOption[]> {
   await connection();
   await requirePermission('users.manage');
-  const supabase = await createServerSupabase();
+  const supabase = createAdminClient();
   const { data, error } = await supabase
     .from('competitions')
     .select('id,name')

@@ -150,15 +150,29 @@ export class SupabaseCompetitionRepository implements ICompetitionRepository {
 
   async update(id: string, data: Partial<Competition>): Promise<Competition> {
     const admin = createAdminClient();
+    const dbPatch: Record<string, unknown> = {};
+    if (data.name !== undefined) dbPatch.name = data.name;
+    if (data.slug !== undefined) dbPatch.slug = data.slug;
+    if (data.type !== undefined) dbPatch.kind = data.type === 'academic' ? 'academic' : 'non_academic';
+    if (data.participation_type !== undefined) dbPatch.participation = data.participation_type;
+    if (data.min_team_size !== undefined) dbPatch.team_min = data.min_team_size;
+    if (data.max_team_size !== undefined) dbPatch.team_max = data.max_team_size;
+    if (data.description !== undefined) dbPatch.description = data.description;
+    if (data.registration_fee !== undefined) dbPatch.fee_idr = data.registration_fee;
+    if (data.quota !== undefined) dbPatch.quota = data.quota;
+    if (data.is_published !== undefined) dbPatch.is_published = data.is_published;
+    if (data.registration_open_at !== undefined) dbPatch.registration_opens_at = data.registration_open_at;
+    if (data.registration_close_at !== undefined) dbPatch.registration_closes_at = data.registration_close_at;
+
     const { data: updated, error } = await admin
       .from('competitions')
-      .update(data)
+      .update(dbPatch)
       .eq('id', id)
-      .select()
+      .select('*, stages(*), rubric_criteria(*)')
       .single();
 
     if (error) throw new Error(error.message);
-    return updated as unknown as Competition;
+    return mapDbCompetition(updated as unknown as Record<string, unknown>);
   }
 
   async delete(id: string): Promise<void> {
@@ -170,7 +184,7 @@ export class SupabaseCompetitionRepository implements ICompetitionRepository {
 
 export class SupabaseRegistrationRepository implements IRegistrationRepository {
   async getAll(filters?: { competitionId?: string; status?: string }): Promise<Registration[]> {
-    const supabase = await createServerSupabase();
+    const supabase = createAdminClient();
     let query = supabase.from('registrations').select('*, competition:competitions(*), user:users(*), payment:payments(*)');
 
     if (filters?.competitionId) {
@@ -186,7 +200,7 @@ export class SupabaseRegistrationRepository implements IRegistrationRepository {
   }
 
   async getByUserId(userId: string): Promise<Registration[]> {
-    const supabase = await createServerSupabase();
+    const supabase = createAdminClient();
     const { data, error } = await supabase
       .from('registrations')
       .select('*, competition:competitions(*), payment:payments(*)')
@@ -198,7 +212,7 @@ export class SupabaseRegistrationRepository implements IRegistrationRepository {
   }
 
   async getById(id: string): Promise<Registration | null> {
-    const supabase = await createServerSupabase();
+    const supabase = createAdminClient();
     const { data, error } = await supabase
       .from('registrations')
       .select('*, competition:competitions(*), user:users(*), payment:payments(*)')
@@ -214,7 +228,7 @@ export class SupabaseRegistrationRepository implements IRegistrationRepository {
     user_id: string;
     form_data?: Record<string, unknown>;
   }): Promise<Registration> {
-    const supabase = await createServerSupabase();
+    const supabase = createAdminClient();
     const { data: created, error } = await supabase
       .from('registrations')
       .insert({
@@ -274,7 +288,7 @@ export class SupabaseRegistrationRepository implements IRegistrationRepository {
 
 export class SupabaseSubmissionRepository implements ISubmissionRepository {
   async getAll(filters?: { competitionId?: string; stageId?: string }): Promise<Submission[]> {
-    const supabase = await createServerSupabase();
+    const supabase = createAdminClient();
     let query = supabase.from('submissions').select('*, registration:registrations(*, competition:competitions(*), user:users(*))');
 
     if (filters?.stageId) {
@@ -287,7 +301,7 @@ export class SupabaseSubmissionRepository implements ISubmissionRepository {
   }
 
   async getByRegistrationId(registrationId: string): Promise<Submission[]> {
-    const supabase = await createServerSupabase();
+    const supabase = createAdminClient();
     const { data, error } = await supabase
       .from('submissions')
       .select('*')
@@ -299,7 +313,7 @@ export class SupabaseSubmissionRepository implements ISubmissionRepository {
   }
 
   async getById(id: string): Promise<Submission | null> {
-    const supabase = await createServerSupabase();
+    const supabase = createAdminClient();
     const { data, error } = await supabase
       .from('submissions')
       .select('*, registration:registrations(*, user:users(*))')
@@ -318,7 +332,7 @@ export class SupabaseSubmissionRepository implements ISubmissionRepository {
     link_url?: string;
     notes?: string;
   }): Promise<Submission> {
-    const supabase = await createServerSupabase();
+    const supabase = createAdminClient();
 
     // Dapatkan nomor versi berikutnya
     const { data: latest } = await supabase
@@ -367,7 +381,7 @@ export class SupabaseSubmissionRepository implements ISubmissionRepository {
 
 export class SupabaseScoreRepository implements IScoreRepository {
   async getAssignmentsByJudge(judgeId: string): Promise<JudgeAssignment[]> {
-    const supabase = await createServerSupabase();
+    const supabase = createAdminClient();
     const { data, error } = await supabase
       .from('judge_assignments')
       .select('*, submission:submissions(*, registration:registrations(*, user:users(*))), scores:scores(*)')
@@ -381,7 +395,7 @@ export class SupabaseScoreRepository implements IScoreRepository {
     assignmentId: string,
     scores: Array<{ criteriaId: string; score: number; comment?: string }>
   ): Promise<void> {
-    const supabase = await createServerSupabase();
+    const supabase = createAdminClient();
     for (const item of scores) {
       const { error } = await supabase.from('scores').upsert(
         {
@@ -414,7 +428,7 @@ export class SupabaseScoreRepository implements IScoreRepository {
 
 export class SupabaseUserRepository implements IUserRepository {
   async getById(id: string): Promise<User | null> {
-    const supabase = await createServerSupabase();
+    const supabase = createAdminClient();
     const { data, error } = await supabase
       .from('users')
       .select('*')
@@ -426,7 +440,7 @@ export class SupabaseUserRepository implements IUserRepository {
   }
 
   async getByEmail(email: string): Promise<User | null> {
-    const supabase = await createServerSupabase();
+    const supabase = createAdminClient();
     const { data, error } = await supabase
       .from('users')
       .select('*')
@@ -438,7 +452,7 @@ export class SupabaseUserRepository implements IUserRepository {
   }
 
   async getAll(filters?: { role?: UserRole }): Promise<User[]> {
-    const supabase = await createServerSupabase();
+    const supabase = createAdminClient();
     let query = supabase.from('users').select('*');
     if (filters?.role) {
       query = query.eq('role', filters.role);

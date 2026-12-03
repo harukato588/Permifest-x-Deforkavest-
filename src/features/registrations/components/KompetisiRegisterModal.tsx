@@ -17,12 +17,14 @@ interface Props {
   competition: Competition;
   currentUser: AuthSessionUser | null;
   existingRegistrationId: string | null;
+  registrationStatus?: 'open' | 'not_open' | 'closed';
 }
 
 export function KompetisiRegisterModal({
   competition: comp,
   currentUser,
   existingRegistrationId,
+  registrationStatus = 'open',
 }: Props) {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
@@ -87,6 +89,15 @@ export function KompetisiRegisterModal({
           </Button>
         </Link>
       </div>
+    );
+  }
+
+  // Jika pendaftaran belum dibuka atau sudah ditutup
+  if (registrationStatus === 'not_open' || registrationStatus === 'closed') {
+    return (
+      <Button size="lg" variant="outline" className="w-full justify-center" disabled>
+        {registrationStatus === 'not_open' ? 'Pendaftaran Belum Dibuka' : 'Pendaftaran Ditutup'}
+      </Button>
     );
   }
 

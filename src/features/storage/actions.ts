@@ -2,7 +2,6 @@
 
 import crypto from 'crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { createClient as createServerSupabase } from '@/lib/supabase/server';
 import { requireUser, requirePermission } from '@/lib/auth/session';
 import {
   SignedUploadUrlSchema,
@@ -213,25 +212,59 @@ export async function getSignedDownloadUrlAction(
       };
     }
 
-    await requireUser();
-    const supabase = await createServerSupabase();
+    const sessionUser = await requireUser();
+    const admin = createAdminClient();
     let authorized = false;
+
+    // Panitia & Super Admin memiliki akses unduh ke semua bukti transfer & submission
+    const isStaff = sessionUser.roles.some((r) => ['panitia', 'super_admin'].includes(r));
+    const isJudge = sessionUser.roles.includes('juri');
+
     if (bucket === 'submissions') {
-      const { data, error } = await supabase
-        .from('submissions')
-        .select('id')
-        .eq('storage_path', path)
-        .maybeSingle();
-      if (error) throw new Error(`Otorisasi unduhan karya gagal: ${error.message}`);
-      authorized = Boolean(data);
+      if (isStaff || isJudge) {
+        authorized = true;
+      } else {
+        const { data: sub } = await admin
+          .from('submissions')
+          .select('id, registration_id, registrations(user_id, team_id)')
+          .eq('storage_path', path)
+          .maybeSingle();
+
+        if (sub) {
+          const rawReg = Array.isArray(sub.registrations) ? sub.registrations[0] : sub.registrations;
+          const reg = rawReg as { user_id?: string; team_id?: string | null } | undefined;
+          if (reg?.user_id === sessionUser.id) {
+            authorized = true;
+          } else if (reg?.team_id) {
+            const { data: member } = await admin
+              .from('team_members')
+              .select('id')
+              .eq('team_id', reg.team_id)
+              .eq('user_id', sessionUser.id)
+              .maybeSingle();
+            if (member) authorized = true;
+          }
+        }
+      }
     } else {
-      const { data, error } = await supabase
-        .from('payments')
-        .select('id')
-        .eq('proof_path', path)
-        .maybeSingle();
-      if (error) throw new Error(`Otorisasi unduhan bukti pembayaran gagal: ${error.message}`);
-      authorized = Boolean(data);
+      // payment-proofs
+      if (isStaff) {
+        authorized = true;
+      } else {
+        const { data: pay } = await admin
+          .from('payments')
+          .select('id, registration_id, registrations(user_id)')
+          .eq('proof_path', path)
+          .maybeSingle();
+
+        if (pay) {
+          const rawReg = Array.isArray(pay.registrations) ? pay.registrations[0] : pay.registrations;
+          const reg = rawReg as { user_id?: string } | undefined;
+          if (reg?.user_id === sessionUser.id) {
+            authorized = true;
+          }
+        }
+      }
     }
 
     if (!authorized) {

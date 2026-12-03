@@ -36,14 +36,14 @@ export const CountdownTimer = memo(function CountdownTimer({
   registrationDateLabel: propLabel,
 }: CountdownTimerProps) {
   const { systemSettings } = useAppStore();
-  const deadlineDate = propDeadline || systemSettings?.registration_close_at || '2026-12-11T23:59:59+07:00';
+  const deadlineDate = propDeadline || systemSettings?.registration_close_at || '2026-12-03T23:59:59+07:00';
 
   const defaultLabel = (() => {
     try {
       const d = new Date(deadlineDate);
       return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
     } catch {
-      return '11 Desember 2026';
+      return '3 Desember 2026';
     }
   })();
 

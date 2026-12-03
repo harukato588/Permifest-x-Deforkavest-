@@ -79,7 +79,7 @@ export const MOCK_RUBRIC_CRITERIA: RubricCriteria[] = [
   { id: 'rubric-4', competition_id: 'comp-1', name: 'Format & Tata Bahasa', description: 'Struktur esai, sitasi akademik, dan kebakuan PUEBI', max_score: 100, weight: 0.15, sort_order: 4 },
 
   // UI/UX Criteria
-  { id: 'rubric-5', competition_id: 'comp-2', name: 'User Research & Problem Definition', description: 'Kejelasan persona dan problem statement keamanan siber', max_score: 100, weight: 0.25, sort_order: 1 },
+  { id: 'rubric-5', competition_id: 'comp-2', name: 'User Research & Problem Definition', description: 'Kejelasan persona dan problem statement sistem kampus cerdas (Smart Campus)', max_score: 100, weight: 0.25, sort_order: 1 },
   { id: 'rubric-6', competition_id: 'comp-2', name: 'Visual Design & Accessibility', description: 'Estetika, tipografi, kontras warna, WCAG compliance', max_score: 100, weight: 0.35, sort_order: 2 },
   { id: 'rubric-7', competition_id: 'comp-2', name: 'Interaktivitas & Prototype Flow', description: 'Prototipe fungsional dengan alur interaksi pengguna yang mulus dan intuitif', max_score: 100, weight: 0.25, sort_order: 3 },
   { id: 'rubric-8', competition_id: 'comp-2', name: 'Security Design Awareness', description: 'Fitur keamanan yang ramah pengguna (2FA, alert, dll)', max_score: 100, weight: 0.15, sort_order: 4 },
@@ -178,7 +178,7 @@ Mengingatkan kembali format penyerahan karya:
 - Font: Times New Roman 12pt / Arial 11pt, spasi 1.5
 - Wajib menyertakan abstrak dan daftar pustaka terverifikasi
 
-Deadline babak penyisihan: 15 Desember 2026 pukul 23:59 WIB.`,
+Deadline babak penyisihan: 3 Desember 2026 pukul 23:59 WIB.`,
     is_published: true,
     published_at: '2026-11-08T10:00:00Z',
     author_name: 'Divisi Acara Esai',
@@ -207,7 +207,7 @@ export const MOCK_PARTNERS: import('./types').Partner[] = [
     category: 'organizer',
     logo_url: '/brand/permikomnas.png',
     website_url: 'https://www.instagram.com/permikomnas_yogyakarta/',
-    description: 'Perhimpunan Mahasiswa Informatika dan Komputer Nasional Wilayah VII Daerah Istimewa Yogyakarta.',
+    description: 'Perhimpunan Mahasiswa Informatika dan Komputer Nasional Wilayah VIII Daerah Istimewa Yogyakarta.',
     tier: 'utama',
     order_index: 1,
     is_active: true,
@@ -217,8 +217,8 @@ export const MOCK_PARTNERS: import('./types').Partner[] = [
     name: 'Kabinet Nawasena',
     category: 'kabinet',
     logo_url: '/brand/logo kabinet.jpeg',
-    website_url: 'https://instagram.com/permikomnas.diy',
-    description: 'Kabinet kepengurusan resmi Permikomnas Wilayah VII DIY periode berjalan yang mengusung sinergi dan inovasi.',
+    website_url: 'https://www.instagram.com/permikomnas_yogyakarta/',
+    description: 'Kabinet kepengurusan resmi Permikomnas Wilayah VIII DIY periode berjalan yang mengusung sinergi dan inovasi.',
     tier: 'utama',
     order_index: 2,
     is_active: true,
@@ -227,8 +227,8 @@ export const MOCK_PARTNERS: import('./types').Partner[] = [
     id: 'partner-3',
     name: 'Deforkafest 2026',
     category: 'co_host',
-    logo_url: '/brand/deforkafest.svg',
-    website_url: '#beranda',
+    logo_url: '/brand/deforkafest.jpg',
+    website_url: 'https://www.instagram.com/deforkafest/',
     description: 'Pekan festival IT dan kompetisi sains teknologi tahunan kolaborasi akbar mahasiswa Yogyakarta.',
     tier: 'utama',
     order_index: 3,
@@ -240,7 +240,7 @@ export const MOCK_PARTNERS: import('./types').Partner[] = [
     category: 'organizer',
     logo_url: '/brand/impsi-ust.png',
     website_url: 'https://instagram.com/impsi_ust',
-    description: 'Himpunan Mahasiswa Program Studi Informatika Universitas Sarjanawiyata Tamansiswa Yogyakarta.',
+    description: 'Ikatan Mahasiswa Program Studi Informatika Universitas Sarjanawiyata Tamansiswa Yogyakarta.',
     tier: 'utama',
     order_index: 4,
     is_active: true,
@@ -248,20 +248,6 @@ export const MOCK_PARTNERS: import('./types').Partner[] = [
 ];
 
 export const MOCK_GUIDEBOOKS: Guidebook[] = [
-  {
-    id: 'guidebook-general',
-    title: 'Buku Panduan Teknis Umum Permifest x Deforkafest 2026',
-    category: 'general',
-    file_url: '/docs/guidebook-permifest-2026.pdf',
-    file_name: 'Guidebook_Umum_Permifest_Deforkafest_2026.pdf',
-    file_size_bytes: 3450000,
-    version: 'v2.1',
-    description: 'Panduan induk perlombaan memuat regulasi umum, tata tertib, jadwal timeline lengkap, alur verifikasi berkas, dan ketentuan hak cipta.',
-    release_notes: 'Pembaruan jadwal penutupan gelombang 1 dan rincian alur invite code tim.',
-    is_published: true,
-    created_at: '2026-11-01T08:00:00Z',
-    updated_at: '2026-11-20T10:00:00Z',
-  },
   {
     id: 'guidebook-esai',
     title: 'Guide Book National Student Essay Competition (NSEC) 2026',
@@ -302,7 +288,7 @@ export const MOCK_GUIDEBOOKS: Guidebook[] = [
     file_size_bytes: 379655,
     version: 'v2026.1',
     description: 'Panduan penyusunan diagram arsitektur C4/UML/Network, threat modeling, implementasi Zero Trust & cloud security, dan presentasi daring.',
-    release_notes: 'Pembaruan HTM Rp50.000 per tim, pendaftaran 24 Nov - 4 Des 2026, dan 6 subtema resmi.',
+    release_notes: 'Pembaruan HTM Rp50.000 per tim, pendaftaran 24 Nov - 3 Des 2026, dan 6 subtema resmi.',
     is_published: true,
     created_at: '2026-11-08T08:00:00Z',
     updated_at: '2026-11-23T10:00:00Z',
@@ -423,7 +409,7 @@ export const MOCK_FAQS: DynamicFaqItem[] = [
   {
     id: 'faq-1',
     question: 'Boleh mendaftar sendiri atau harus berkelompok?',
-    answer: 'Tergantung cabangnya. Cabang Esai Ilmiah dapat diikuti individu atau tim (maksimal 3 orang), UI/UX & IT Architecture tim 2-3 orang, sedangkan PES bertanding individu (1 vs 1) dan Mobile Legends bertim 5 pemain inti + 1 cadangan.',
+    answer: 'Tergantung cabangnya. Cabang Esai Ilmiah dapat diikuti individu atau tim (maksimal 2 orang), UI/UX bertanding individu (1 orang), dan IT System Architecture bertim 2-3 orang.',
     category: 'lomba',
     order_index: 1,
     is_published: true,
@@ -471,7 +457,7 @@ export const MOCK_FAQS: DynamicFaqItem[] = [
   {
     id: 'faq-7',
     question: 'Apakah semua peserta akan mendapatkan sertifikat?',
-    answer: 'Ya! Seluruh peserta yang menyelesaikan berkas karya atau hadir bertanding pada turnamen akan mendapatkan e-sertifikat nasional berpredikat resmi dari Permikomnas dan UST Yogyakarta.',
+    answer: 'Ya! Seluruh peserta yang menyelesaikan berkas karya pada cabang lomba akan mendapatkan e-sertifikat nasional berpredikat resmi dari Permikomnas dan UST Yogyakarta.',
     category: 'umum',
     order_index: 7,
     is_published: true,

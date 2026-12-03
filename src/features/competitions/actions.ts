@@ -291,3 +291,206 @@ export async function saveStagesAction(
     return { success: false, error: message };
   }
 }
+
+const CompetitionSettingsPatchSchema = z.object({
+  name: z.string().trim().min(3, 'Nama kompetisi minimal 3 karakter.'),
+  slug: z
+    .string()
+    .trim()
+    .min(2, 'Slug minimal 2 karakter.')
+    .regex(/^[a-z0-9-]+$/, 'Slug hanya boleh huruf kecil, angka, dan tanda strip (-).'),
+  type: z.enum(['academic', 'esport', 'non_academic']),
+  participation_type: z.enum(['individual', 'team']),
+  min_team_size: z.number().int().min(1),
+  max_team_size: z.number().int().min(1),
+  description: z.string().trim().min(5, 'Deskripsi minimal 5 karakter.'),
+  registration_fee: z.number().min(0),
+  quota: z.number().int().positive().nullable().optional(),
+  is_published: z.boolean(),
+  registration_open_at: z.string().nullable().optional(),
+  registration_close_at: z.string().nullable().optional(),
+});
+
+export async function listAdminCompetitionsAction(): Promise<ActionResponse<Competition[]>> {
+  try {
+    await requirePermission('competitions.write');
+    const items = await competitionRepository.getAll();
+    return { success: true, data: items };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Gagal memuat daftar kompetisi.';
+    return { success: false, error: message };
+  }
+}
+
+export async function setCompetitionRegistrationAction(
+  id: string,
+  mode: 'close_now' | 'open_indefinite' | 'set_schedule',
+  closeAt?: string | null
+): Promise<ActionResponse<Competition>> {
+  try {
+    const user = await requirePermission('competitions.write');
+    const nextCloseAt =
+      mode === 'close_now'
+        ? new Date().toISOString()
+        : mode === 'open_indefinite'
+          ? null
+          : closeAt || null;
+
+    const admin = createAdminClient();
+    const { data: updatedRow, error } = await admin
+      .from('competitions')
+      .update({ registration_closes_at: nextCloseAt })
+      .eq('id', id)
+      .select('slug')
+      .single();
+
+    if (error || !updatedRow) {
+      throw new Error(error?.message || 'Kompetisi tidak ditemukan.');
+    }
+
+    await admin.from('audit_logs').insert({
+      actor_id: user.id,
+      actor_role: user.role,
+      action: mode === 'close_now' ? 'competition.close_registration' : 'competition.update_registration_window',
+      entity_type: 'competition',
+      entity_id: id,
+      competition_id: id,
+      payload: { mode, registration_closes_at: nextCloseAt },
+    });
+
+    const refreshed = await competitionRepository.getById(id);
+
+    revalidatePath('/dashboard/admin/kompetisi');
+    revalidatePath('/dashboard/peserta/kompetisi');
+    revalidatePath('/kompetisi');
+    revalidatePath(`/kompetisi/${updatedRow.slug}`);
+    revalidatePath('/');
+
+    return { success: true, data: refreshed ?? undefined };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Gagal mengubah status pendaftaran lomba.';
+    return { success: false, error: message };
+  }
+}
+
+export async function updateCompetitionSettingsAction(
+  id: string,
+  rawInput: unknown
+): Promise<ActionResponse<Competition>> {
+  try {
+    const user = await requirePermission('competitions.write');
+    const parsed = CompetitionSettingsPatchSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message || 'Data kompetisi tidak valid.',
+      };
+    }
+
+    const admin = createAdminClient();
+    const { error } = await admin
+      .from('competitions')
+      .update({
+        name: parsed.data.name,
+        slug: parsed.data.slug,
+        kind: parsed.data.type === 'academic' ? 'academic' : 'non_academic',
+        participation: parsed.data.participation_type,
+        team_min: parsed.data.min_team_size,
+        team_max: parsed.data.max_team_size,
+        description: parsed.data.description,
+        fee_idr: parsed.data.registration_fee,
+        quota: parsed.data.quota ?? null,
+        is_published: parsed.data.is_published,
+        registration_opens_at: parsed.data.registration_open_at || null,
+        registration_closes_at: parsed.data.registration_close_at || null,
+      })
+      .eq('id', id);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    await admin.from('audit_logs').insert({
+      actor_id: user.id,
+      actor_role: user.role,
+      action: 'competition.update',
+      entity_type: 'competition',
+      entity_id: id,
+      competition_id: id,
+      payload: {
+        name: parsed.data.name,
+        is_published: parsed.data.is_published,
+        registration_closes_at: parsed.data.registration_close_at || null,
+      },
+    });
+
+    const refreshed = await competitionRepository.getById(id);
+
+    revalidatePath('/dashboard/admin/kompetisi');
+    revalidatePath('/dashboard/peserta/kompetisi');
+    revalidatePath('/kompetisi');
+    revalidatePath(`/kompetisi/${parsed.data.slug}`);
+    revalidatePath('/');
+
+    return { success: true, data: refreshed ?? undefined };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Gagal memperbarui cabang lomba.';
+    return { success: false, error: message };
+  }
+}
+
+export async function setAllRegistrationClose2359Action(): Promise<ActionResponse<Competition[]>> {
+  try {
+    const user = await requirePermission('competitions.write');
+    const admin = createAdminClient();
+
+    const { data: rows, error: fetchError } = await admin
+      .from('competitions')
+      .select('id, slug, registration_closes_at');
+
+    if (fetchError) {
+      throw new Error(fetchError.message);
+    }
+
+    const updatedSlugs: string[] = [];
+    for (const row of rows ?? []) {
+      const baseDate = row.registration_closes_at ? new Date(row.registration_closes_at) : new Date();
+      const wibMs = baseDate.getTime() + 7 * 60 * 60 * 1000;
+      const wibDateStr = new Date(wibMs).toISOString().slice(0, 10);
+      const nextCloseIso = new Date(`${wibDateStr}T23:59:59+07:00`).toISOString();
+
+      const { error: updateError } = await admin
+        .from('competitions')
+        .update({ registration_closes_at: nextCloseIso })
+        .eq('id', row.id);
+
+      if (updateError) {
+        throw new Error(updateError.message);
+      }
+      updatedSlugs.push(String(row.slug));
+    }
+
+    await admin.from('audit_logs').insert({
+      actor_id: user.id,
+      actor_role: user.role,
+      action: 'competition.bulk_set_2359_wib',
+      entity_type: 'competition',
+      payload: { slugs: updatedSlugs },
+    });
+
+    const refreshed = await competitionRepository.getAll();
+
+    revalidatePath('/dashboard/admin/kompetisi');
+    revalidatePath('/dashboard/peserta/kompetisi');
+    revalidatePath('/kompetisi');
+    for (const slug of updatedSlugs) {
+      revalidatePath(`/kompetisi/${slug}`);
+    }
+    revalidatePath('/');
+
+    return { success: true, data: refreshed };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Gagal menyamakan batas pendaftaran ke 23:59 WIB.';
+    return { success: false, error: message };
+  }
+}

@@ -8,24 +8,10 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: [
-          '/',
-          '/kompetisi',
-          '/kompetisi/*',
-          '/guidebook',
-          '/informasi',
-          '/pengumuman',
-          '/leaderboard',
-          '/login',
-          '/register',
+
         ],
         disallow: [
-          '/dashboard/',
-          '/dashboard/*',
-          '/api/',
-          '/api/*',
-          '/admin/',
-          '/juri/',
-          '/peserta/',
+
         ],
       },
     ],

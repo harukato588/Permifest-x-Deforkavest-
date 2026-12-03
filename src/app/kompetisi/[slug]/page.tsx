@@ -60,6 +60,24 @@ export default async function DetailKompetisiPage({ params }: PageProps) {
     existingRegistrationId = existingReg?.id ?? null;
   }
 
+  const nowMs = new Date().getTime();
+  const opensAtMs = comp.registration_open_at ? new Date(comp.registration_open_at).getTime() : null;
+  const closesAtMs = comp.registration_close_at ? new Date(comp.registration_close_at).getTime() : null;
+  const isNotOpenYet = Boolean(!comp.is_published || (opensAtMs && opensAtMs > nowMs));
+  const isClosed = Boolean(closesAtMs && closesAtMs <= nowMs);
+  const registrationStatus: 'open' | 'not_open' | 'closed' = isNotOpenYet
+    ? 'not_open'
+    : isClosed
+      ? 'closed'
+      : 'open';
+  const statusLabel = registrationStatus === 'not_open' ? 'Belum Dibuka' : registrationStatus === 'closed' ? 'Ditutup' : 'Buka';
+  const statusClass =
+    registrationStatus === 'not_open'
+      ? 'text-[var(--warning)] font-semibold'
+      : registrationStatus === 'closed'
+        ? 'text-[var(--destructive)] font-semibold'
+        : 'text-[var(--success)] font-semibold';
+
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       <Navbar />
@@ -192,6 +210,7 @@ export default async function DetailKompetisiPage({ params }: PageProps) {
           </div>
 
           {/* Right col: Action Card */}
+          {/* Kolom Kanan: Aksi Pendaftaran */}
           <div className="space-y-6">
             <Card className="border-primary/40">
               <CardHeader className="bg-muted/30">
@@ -201,7 +220,7 @@ export default async function DetailKompetisiPage({ params }: PageProps) {
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between py-1 border-b border-border">
                     <span className="text-muted-foreground">Status Pendaftaran:</span>
-                    <span className="text-[var(--success)] font-semibold">Buka</span>
+                    <span className={statusClass}>{statusLabel}</span>
                   </div>
                   {comp.registration_close_at && (
                     <div className="flex justify-between py-1 border-b border-border">
@@ -221,6 +240,7 @@ export default async function DetailKompetisiPage({ params }: PageProps) {
                   competition={comp}
                   currentUser={currentUser}
                   existingRegistrationId={existingRegistrationId}
+                  registrationStatus={registrationStatus}
                 />
 
                 <div className="p-3 rounded-lg bg-muted/40 border border-border text-[11px] text-muted-foreground space-y-1">

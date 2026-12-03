@@ -42,12 +42,15 @@ export function AssignedWorksList({
 
   return (
     <ul className="space-y-3">
-      {works.map((work) => (
+      {works.map((work, idx) => (
         <li key={work.assignmentId}>
           <Card className="p-4 sm:p-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center justify-center min-w-7 h-6 px-2 rounded-md bg-muted border border-border text-xs font-mono font-bold text-muted-foreground">
+                    #{idx + 1}
+                  </span>
                   <h2 className="text-base font-semibold text-foreground">{work.anonymousId}</h2>
                   <Badge variant={statusVariant(work.status)}>{statusLabel(work.status)}</Badge>
                 </div>

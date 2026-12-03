@@ -17,9 +17,9 @@ export const INITIAL_COMPETITIONS: Competition[] = [
     name: 'Esai Ilmiah Cybersecurity',
     type: 'academic',
     category: 'esai',
-    participation_type: 'individual',
+    participation_type: 'team',
     min_team_size: 1,
-    max_team_size: 1,
+    max_team_size: 2,
     description: 'National Student Essay Competition (NSEC) 2026: Kompetisi penulisan esai kritis dan inovatif untuk mewujudkan ekosistem digital nasional yang aman dan tangguh.',
     theme: 'Penguatan Ketahanan dan Keamanan Siber dalam Mewujudkan Ekosistem Digital Nasional yang Aman dan Tangguh',
     registration_fee: 25000,
@@ -52,8 +52,8 @@ export const INITIAL_COMPETITIONS: Competition[] = [
       maxSizeBytes: 10 * 1024 * 1024, // 10MB
     },
     stages: [
-      { id: 'stage-1-1', competition_id: 'comp-1', name: 'Penyisihan', slug: 'penyisihan', stage_order: 1, submission_open_at: '2026-11-01T00:00:00Z', submission_close_at: '2026-12-15T23:59:59Z', is_active: true },
-      { id: 'stage-1-2', competition_id: 'comp-1', name: 'Final', slug: 'final', stage_order: 2, submission_open_at: '2026-12-20T00:00:00Z', submission_close_at: '2026-12-28T23:59:59Z', is_active: false },
+      { id: 'stage-1-1', competition_id: 'comp-1', name: 'Penyisihan', slug: 'penyisihan', stage_order: 1, submission_open_at: '2026-11-24T00:00:00+07:00', submission_close_at: '2026-12-03T23:59:59+07:00', is_active: true },
+      { id: 'stage-1-2', competition_id: 'comp-1', name: 'Presentasi & Pengumuman Juara', slug: 'final', stage_order: 2, submission_open_at: '2026-12-04T00:00:00+07:00', submission_close_at: '2026-12-06T23:59:59+07:00', is_active: false },
     ],
   },
   {
@@ -65,7 +65,7 @@ export const INITIAL_COMPETITIONS: Competition[] = [
     participation_type: 'individual',
     min_team_size: 1,
     max_team_size: 1,
-    description: 'Tantangan merancang antarmuka dan pengalaman pengguna yang intuitif, accessible, dan berdampak nyata bagi ekosistem kampus cerdas.',
+    description: 'Smart Campus & Academic Decision Support (Sistem Kampus Cerdas): Pemanfaatan solusi digital untuk membantu sivitas akademika mengakses layanan kampus, memahami informasi, mengambil keputusan, dan menjalankan aktivitas kampus secara lebih efektif, terintegrasi, dan berorientasi pada kebutuhan pengguna.',
     theme: 'Smart Campus & Academic Decision Support (Sistem Kampus Cerdas)',
     registration_fee: 25000,
     quota: 75,
@@ -96,8 +96,8 @@ export const INITIAL_COMPETITIONS: Competition[] = [
       maxSizeBytes: 20 * 1024 * 1024,
     },
     stages: [
-      { id: 'stage-2-1', competition_id: 'comp-2', name: 'Penyisihan', slug: 'penyisihan', stage_order: 1, submission_open_at: '2026-11-15T00:00:00Z', submission_close_at: '2026-12-03T23:59:59Z', is_active: true },
-      { id: 'stage-2-2', competition_id: 'comp-2', name: 'Final', slug: 'final', stage_order: 2, submission_open_at: '2026-12-05T00:00:00Z', submission_close_at: '2026-12-07T23:59:59Z', is_active: false },
+      { id: 'stage-2-1', competition_id: 'comp-2', name: 'Penyisihan', slug: 'penyisihan', stage_order: 1, submission_open_at: '2026-11-24T00:00:00+07:00', submission_close_at: '2026-12-03T23:59:59+07:00', is_active: true },
+      { id: 'stage-2-2', competition_id: 'comp-2', name: 'Final & Pengumuman Juara', slug: 'final', stage_order: 2, submission_open_at: '2026-12-05T00:00:00+07:00', submission_close_at: '2026-12-06T23:59:59+07:00', is_active: false },
     ],
   },
   {
@@ -115,8 +115,8 @@ export const INITIAL_COMPETITIONS: Competition[] = [
     quota: 50,
     registered_count: 0,
     requires_identity_verification: true,
-    registration_open_at: '2026-11-24T00:00:00Z',
-    registration_close_at: '2026-12-04T23:59:59Z',
+    registration_open_at: '2026-11-24T00:00:00+07:00',
+    registration_close_at: '2026-12-03T23:59:59+07:00',
     is_published: true,
     payment_qr_url: '/qr-placeholder.png',
     form_fields: [

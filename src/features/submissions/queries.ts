@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { createClient as createServerSupabase } from '@/lib/supabase/server';
+import { cache } from 'react';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireUser, requirePermission } from '@/lib/auth/session';
 
@@ -18,20 +18,34 @@ export interface SubmissionRow extends Record<string, unknown> {
   link_url: string | null;
   notes?: string | null;
   submitted_at: string;
+  competition_id?: string;
   competition_name?: string;
   competition_slug?: string;
   stage_name?: string;
   participant_name?: string;
   participant_email?: string;
+  participant_institution?: string;
   team_name?: string | null;
+}
+
+function extractSubmissionNotes(additionalFiles: unknown): string | null {
+  if (!Array.isArray(additionalFiles)) return null;
+  const noteEntry = additionalFiles.find(
+    (entry) =>
+      entry &&
+      typeof entry === 'object' &&
+      (entry as Record<string, unknown>).type === 'notes' &&
+      typeof (entry as Record<string, unknown>).content === 'string'
+  ) as Record<string, unknown> | undefined;
+  return noteEntry ? String(noteEntry.content) : null;
 }
 
 /**
  * Mengambil daftar riwayat submission milik user yang sedang login
  */
-export async function getMySubmissionsQuery(): Promise<SubmissionRow[]> {
+export const getMySubmissionsQuery = cache(async (): Promise<SubmissionRow[]> => {
   const user = await requireUser();
-  const supabase = await createServerSupabase();
+  const supabase = createAdminClient();
 
   const { data, error } = await supabase
     .from('submissions')
@@ -47,6 +61,7 @@ export async function getMySubmissionsQuery(): Promise<SubmissionRow[]> {
       mime,
       size_bytes,
       link_url,
+      additional_files,
       submitted_at,
       stages (
         id, name
@@ -71,10 +86,14 @@ export async function getMySubmissionsQuery(): Promise<SubmissionRow[]> {
 
   return (data || []).map((row) => {
     const r = row as unknown as Record<string, unknown>;
-    const st = r.stages as Record<string, unknown> | null;
-    const reg = r.registrations as Record<string, unknown> | null;
-    const comp = reg?.competitions as Record<string, unknown> | null;
-    const team = reg?.teams as Record<string, unknown> | null;
+    const rawSt = r.stages;
+    const st = ((Array.isArray(rawSt) ? rawSt[0] : rawSt) as Record<string, unknown> | null) ?? null;
+    const rawReg = r.registrations;
+    const reg = ((Array.isArray(rawReg) ? rawReg[0] : rawReg) as Record<string, unknown> | null) ?? null;
+    const rawComp = reg?.competitions;
+    const comp = ((Array.isArray(rawComp) ? rawComp[0] : rawComp) as Record<string, unknown> | null) ?? null;
+    const rawTeam = reg?.teams;
+    const team = ((Array.isArray(rawTeam) ? rawTeam[0] : rawTeam) as Record<string, unknown> | null) ?? null;
 
     return {
       id: String(r.id || ''),
@@ -88,14 +107,16 @@ export async function getMySubmissionsQuery(): Promise<SubmissionRow[]> {
       mime: (r.mime as string) || null,
       size_bytes: r.size_bytes ? Number(r.size_bytes) : null,
       link_url: (r.link_url as string) || null,
+      notes: extractSubmissionNotes(r.additional_files),
       submitted_at: String(r.submitted_at || ''),
       stage_name: (st?.name as string) || 'Tahapan',
+      competition_id: (comp?.id as string) || '',
       competition_name: (comp?.name as string) || 'Kompetisi',
       competition_slug: (comp?.slug as string) || '',
       team_name: (team?.name as string) || null,
     };
   });
-}
+});
 
 /**
  * Mengambil daftar seluruh submission masuk untuk Panitia / Admin
@@ -122,6 +143,7 @@ export async function getAllSubmissionsForAdminQuery(filters?: {
       mime,
       size_bytes,
       link_url,
+      additional_files,
       submitted_at,
       stages!inner (
         id, name, competition_id
@@ -130,7 +152,7 @@ export async function getAllSubmissionsForAdminQuery(filters?: {
         id,
         user_id,
         users!inner (
-          id, full_name, email
+          id, full_name, email, institution
         ),
         competitions!inner (
           id, name, slug
@@ -160,11 +182,16 @@ export async function getAllSubmissionsForAdminQuery(filters?: {
 
   return (data || []).map((row) => {
     const r = row as unknown as Record<string, unknown>;
-    const st = r.stages as Record<string, unknown> | null;
-    const reg = r.registrations as Record<string, unknown> | null;
-    const usr = reg?.users as Record<string, unknown> | null;
-    const comp = reg?.competitions as Record<string, unknown> | null;
-    const team = reg?.teams as Record<string, unknown> | null;
+    const rawSt = r.stages;
+    const st = ((Array.isArray(rawSt) ? rawSt[0] : rawSt) as Record<string, unknown> | null) ?? null;
+    const rawReg = r.registrations;
+    const reg = ((Array.isArray(rawReg) ? rawReg[0] : rawReg) as Record<string, unknown> | null) ?? null;
+    const rawUsr = reg?.users;
+    const usr = ((Array.isArray(rawUsr) ? rawUsr[0] : rawUsr) as Record<string, unknown> | null) ?? null;
+    const rawComp = reg?.competitions;
+    const comp = ((Array.isArray(rawComp) ? rawComp[0] : rawComp) as Record<string, unknown> | null) ?? null;
+    const rawTeam = reg?.teams;
+    const team = ((Array.isArray(rawTeam) ? rawTeam[0] : rawTeam) as Record<string, unknown> | null) ?? null;
 
     return {
       id: String(r.id || ''),
@@ -178,12 +205,15 @@ export async function getAllSubmissionsForAdminQuery(filters?: {
       mime: (r.mime as string) || null,
       size_bytes: r.size_bytes ? Number(r.size_bytes) : null,
       link_url: (r.link_url as string) || null,
+      notes: extractSubmissionNotes(r.additional_files),
       submitted_at: String(r.submitted_at || ''),
       stage_name: (st?.name as string) || 'Tahapan',
+      competition_id: (comp?.id as string) || '',
       competition_name: (comp?.name as string) || 'Kompetisi',
       competition_slug: (comp?.slug as string) || '',
       participant_name: (usr?.full_name as string) || 'Peserta',
       participant_email: (usr?.email as string) || '',
+      participant_institution: (usr?.institution as string) || '',
       team_name: (team?.name as string) || null,
     };
   });

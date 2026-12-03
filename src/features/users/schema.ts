@@ -62,8 +62,8 @@ export const GrantUserRoleSchema = z
     role: z.enum(['juri', 'panitia', 'super_admin']),
     competitionId: z.string().min(1).optional(),
   })
-  .refine((data) => data.role === 'super_admin' || Boolean(data.competitionId), {
-    message: 'Pilih lomba untuk peran juri atau panitia.',
+  .refine((data) => data.role !== 'juri' || Boolean(data.competitionId), {
+    message: 'Pilih lomba untuk peran juri.',
     path: ['competitionId'],
   })
   .refine((data) => data.role !== 'super_admin' || !data.competitionId, {
@@ -102,15 +102,17 @@ export const CreateUserAsAdminSchema = z
       .regex(/^[0-9+\-\s]*$/, 'Format nomor kontak tidak valid.')
       .optional(),
     role: z.enum(['peserta', 'juri', 'panitia', 'super_admin']),
-    competitionId: z.string().uuid('Lomba tidak valid.').optional(),
+    competitionId: z
+      .string()
+      .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'Lomba tidak valid.')
+      .optional(),
   })
   .refine(
     (data) =>
-      data.role === 'peserta' ||
-      data.role === 'super_admin' ||
+      data.role !== 'juri' ||
       Boolean(data.competitionId),
     {
-      message: 'Pilih lomba untuk peran juri atau panitia.',
+      message: 'Pilih lomba untuk peran juri.',
       path: ['competitionId'],
     },
   )
@@ -125,7 +127,15 @@ export const CreateUserAsAdminSchema = z
   );
 
 export const DeleteUserAsAdminSchema = z.object({
-  userId: z.string().uuid('ID pengguna tidak valid.'),
+  userId: z
+    .string()
+    .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'ID pengguna tidak valid.'),
+});
+
+export const DeleteParticipantRegistrationSchema = z.object({
+  registrationId: z
+    .string()
+    .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'ID pendaftaran tidak valid.'),
 });
 
 export type KtmUploadRequest = z.infer<typeof KtmUploadRequestSchema>;

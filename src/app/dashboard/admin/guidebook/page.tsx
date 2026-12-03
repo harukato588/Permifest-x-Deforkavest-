@@ -289,7 +289,7 @@ export default function AdminGuidebookPage() {
               </h1>
             </div>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-              Kelola dokumen PDF panduan teknis umum dan rulebook per cabang lomba untuk dibaca online atau diunduh peserta.
+              Kelola dokumen PDF rulebook per cabang lomba untuk dibaca online atau diunduh peserta.
             </p>
           </div>
 
@@ -576,7 +576,7 @@ export default function AdminGuidebookPage() {
                     required
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    placeholder="misal: Buku Panduan Teknis Umum Permifest x Deforkafest 2026"
+                    placeholder="misal: Rulebook National Student Essay Competition 2026"
                   />
                 </div>
 

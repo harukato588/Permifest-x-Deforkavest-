@@ -3,13 +3,13 @@
 import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { requirePermission, requireRole, requireUser } from '@/lib/auth/session';
-import { createClient as createServerSupabase } from '@/lib/supabase/server';
 import { ProfileSchema, type ProfileInput } from '@/features/auth/schema';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isExtensionMimeMatching, sanitizeFilename } from '@/features/storage/schema';
 import { z } from 'zod';
 import {
   CreateUserAsAdminSchema,
+  DeleteParticipantRegistrationSchema,
   DeleteUserAsAdminSchema,
   GrantUserRoleSchema,
   KtmUploadConfirmationSchema,
@@ -85,6 +85,9 @@ export async function updateProfileAction(rawInput: ProfileInput) {
     return { success: false, message: 'Profil tidak ditemukan. Muat ulang halaman lalu coba lagi.' };
   }
 
+  revalidatePath('/dashboard/peserta/profil');
+  revalidatePath('/dashboard/admin/peserta');
+
   return {
     success: true,
     message: 'Perubahan profil berhasil disimpan.',
@@ -121,7 +124,10 @@ export async function createKtmUploadUrlAction(rawInput: unknown) {
     return { success: false, error: 'Status pendidikan gagal diperiksa. Coba lagi.' };
   }
   if (profile?.education_level !== 'mahasiswa') {
-    return { success: false, error: 'Unggah KTM hanya tersedia untuk peserta berstatus mahasiswa.' };
+    return {
+      success: false,
+      error: 'Status pendidikan "Mahasiswa" belum tersimpan. Klik tombol "Simpan profil" di atas terlebih dahulu, lalu kirim ulang KTM.',
+    };
   }
 
   const { data: existing, error: existingError } = await admin
@@ -183,17 +189,20 @@ export async function confirmKtmUploadAction(rawInput: unknown) {
     return { success: false, error: 'Ekstensi berkas tidak sesuai dengan tipe file.' };
   }
 
-  const supabase = await createServerSupabase();
-  const { data: profile, error: profileError } = await supabase
+  const admin = createAdminClient();
+  const { data: profile, error: profileError } = await admin
     .from('users')
     .select('education_level')
     .eq('id', user.id)
     .maybeSingle();
-  if (profileError || profile?.education_level !== 'mahasiswa') {
-    return { success: false, error: 'Status pendidikan mahasiswa diperlukan untuk mengunggah KTM.' };
+  if (profileError) {
+    return { success: false, error: 'Status pendidikan gagal diperiksa dari server. Coba muat ulang halaman.' };
+  }
+  if (profile?.education_level !== 'mahasiswa') {
+    return { success: false, error: 'Status pendidikan mahasiswa diperlukan untuk mengunggah KTM. Pastikan Anda sudah menyimpan status pendidikan sebagai Mahasiswa pada profil Anda.' };
   }
 
-  const { data: existing, error: existingError } = await supabase
+  const { data: existing, error: existingError } = await admin
     .from('identity_verifications')
     .select('id,status')
     .eq('user_id', user.id)
@@ -206,7 +215,6 @@ export async function confirmKtmUploadAction(rawInput: unknown) {
     return { success: false, error: 'KTM sudah dikirim dan tidak dapat diganti kecuali ditolak panitia.' };
   }
 
-  const admin = createAdminClient();
   const { data: file, error: fileError } = await admin.storage
     .from('identity-docs')
     .download(parsed.data.storagePath);
@@ -217,13 +225,15 @@ export async function confirmKtmUploadAction(rawInput: unknown) {
     return { success: false, error: 'Ukuran berkas yang diterima tidak sesuai. Unggah ulang KTM.' };
   }
 
-  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  const isPdf = String.fromCharCode(...bytes.slice(0, 5)) === '%PDF-';
-  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-  const isPng = [137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => bytes[index] === value);
+  const headerSlice = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+  const headerText = new TextDecoder('latin1').decode(headerSlice);
+  const isPdf = headerText.includes('%PDF-');
+  const isJpeg = headerSlice.length >= 3 && headerSlice[0] === 0xff && headerSlice[1] === 0xd8 && headerSlice[2] === 0xff;
+  const isPng = headerSlice.length >= 8 && [137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => headerSlice[index] === value);
   const isWebp =
-    String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' &&
-    String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP';
+    headerSlice.length >= 12 &&
+    String.fromCharCode(...headerSlice.slice(0, 4)) === 'RIFF' &&
+    String.fromCharCode(...headerSlice.slice(8, 12)) === 'WEBP';
   const detectedMime = isPdf
     ? 'application/pdf'
     : isJpeg
@@ -238,7 +248,7 @@ export async function confirmKtmUploadAction(rawInput: unknown) {
     return { success: false, error: 'Isi berkas tidak cocok dengan format yang dipilih. Unggah ulang KTM.' };
   }
 
-  const { data: current, error: currentError } = await supabase
+  const { data: current, error: currentError } = await admin
     .from('identity_verifications')
     .select('id,status')
     .eq('user_id', user.id)
@@ -307,8 +317,8 @@ export async function getKtmDownloadUrlAction(identityVerificationId: string) {
     return { success: false, error: 'Identitas berkas KTM tidak valid.' };
   }
 
-  const supabase = await createServerSupabase();
-  const { data: verification, error: verificationError } = await supabase
+  const admin = createAdminClient();
+  const { data: verification, error: verificationError } = await admin
     .from('identity_verifications')
     .select('storage_path')
     .eq('id', id.data)
@@ -318,7 +328,6 @@ export async function getKtmDownloadUrlAction(identityVerificationId: string) {
     return { success: false, error: 'KTM tidak ditemukan atau berada di luar cakupan akses kamu.' };
   }
 
-  const admin = createAdminClient();
   const { data, error } = await admin.storage
     .from('identity-docs')
     .createSignedUrl(verification.storage_path, 300, { download: true });
@@ -374,8 +383,9 @@ export async function reviewKtmAction(rawInput: unknown) {
   }
 
   const actor = await requirePermission('registrations.update');
-  const supabase = await createServerSupabase();
-  const { data: verification, error: verificationError } = await supabase
+  const admin = createAdminClient();
+
+  const { data: verification, error: verificationError } = await admin
     .from('identity_verifications')
     .select('id,user_id,status')
     .eq('id', parsed.data.identityVerificationId)
@@ -388,7 +398,7 @@ export async function reviewKtmAction(rawInput: unknown) {
     return { success: false, error: 'KTM ini sudah diperiksa. Muat ulang daftar peserta.' };
   }
 
-  const { data: registration, error: registrationError } = await supabase
+  const { data: registration, error: registrationError } = await admin
     .from('registrations')
     .select('id,competition_id')
     .eq('id', parsed.data.registrationId)
@@ -398,7 +408,6 @@ export async function reviewKtmAction(rawInput: unknown) {
     return { success: false, error: 'Pendaftaran tidak ditemukan atau berada di luar cakupan akses kamu.' };
   }
 
-  const admin = createAdminClient();
   const now = new Date().toISOString();
   const { data: updated, error: updateError } = await admin
     .from('identity_verifications')
@@ -785,11 +794,28 @@ export async function deleteUserAsAdminAction(rawInput: unknown) {
     }
   }
 
+  // Cek apakah user pernah melakukan koreksi darurat skor (audit trail append-only)
+  const { count: scoreChangeCount } = await admin
+    .from('score_changes')
+    .select('id', { count: 'exact', head: true })
+    .eq('changed_by', parsed.data.userId);
+
+  if ((scoreChangeCount ?? 0) > 0) {
+    return {
+      success: false,
+      error: 'Akun ini memiliki catatan koreksi nilai audit permanen dan tidak dapat dihapus.',
+    };
+  }
+
+  // Hapus pendaftaran & tim yang diketuai user agar constraint ON DELETE RESTRICT pada teams.captain_id tidak memblokir penghapusan
+  await admin.from('registrations').delete().eq('user_id', parsed.data.userId);
+  await admin.from('teams').delete().eq('captain_id', parsed.data.userId);
+
   const { error: deleteError } = await admin.auth.admin.deleteUser(parsed.data.userId);
   if (deleteError) {
     return {
       success: false,
-      error: 'Akun gagal dihapus karena masih memiliki data terkait (pendaftaran/penilaian).',
+      error: `Akun gagal dihapus: ${deleteError.message}`,
     };
   }
 
@@ -808,4 +834,92 @@ export async function deleteUserAsAdminAction(rawInput: unknown) {
   revalidatePath('/dashboard/admin/pengguna');
   revalidatePath('/dashboard/admin/peserta');
   return { success: true, message: `Akun ${target.full_name || target.email} berhasil dihapus.` };
+}
+
+export async function deleteParticipantRegistrationAction(rawInput: unknown) {
+  const parsed = DeleteParticipantRegistrationSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0]?.message || 'ID pendaftaran tidak valid.' };
+  }
+
+  const actor = await requirePermission('registrations.update');
+  const admin = createAdminClient();
+
+  const { data: registration, error: regError } = await admin
+    .from('registrations')
+    .select('id, user_id, competition_id, team_id')
+    .eq('id', parsed.data.registrationId)
+    .maybeSingle();
+
+  if (regError || !registration) {
+    return { success: false, error: 'Data pendaftaran peserta tidak ditemukan.' };
+  }
+
+  if (actor.role !== 'super_admin') {
+    const { data: panitiaRoles } = await admin
+      .from('user_roles')
+      .select('competition_id, roles!user_roles_role_id_fkey(key)')
+      .eq('user_id', actor.id);
+
+    const hasAccess = (panitiaRoles ?? []).some((row) => {
+      const roleKey = (row.roles as { key?: string } | null)?.key;
+      if (roleKey !== 'panitia' && roleKey !== 'super_admin') return false;
+      return row.competition_id === null || row.competition_id === registration.competition_id;
+    });
+
+    if (!hasAccess) {
+      return { success: false, error: 'Anda tidak memiliki akses untuk menghapus peserta pada lomba ini.' };
+    }
+  }
+
+  const { data: targetUser } = await admin
+    .from('users')
+    .select('full_name, email')
+    .eq('id', registration.user_id)
+    .maybeSingle();
+
+  const { error: deleteRegError } = await admin
+    .from('registrations')
+    .delete()
+    .eq('id', registration.id);
+
+  if (deleteRegError) {
+    return { success: false, error: `Peserta gagal dihapus: ${deleteRegError.message}` };
+  }
+
+  if (registration.team_id) {
+    const { count: remainingTeamRegs } = await admin
+      .from('registrations')
+      .select('id', { count: 'exact', head: true })
+      .eq('team_id', registration.team_id);
+
+    if ((remainingTeamRegs ?? 0) === 0) {
+      await admin.from('teams').delete().eq('id', registration.team_id);
+    }
+  }
+
+  await admin.from('audit_logs').insert({
+    actor_id: actor.id,
+    actor_role: actor.role,
+    action: 'registration.delete',
+    entity_type: 'registrations',
+    entity_id: registration.id,
+    competition_id: registration.competition_id,
+    payload: {
+      user_id: registration.user_id,
+      email: targetUser?.email ?? null,
+      full_name: targetUser?.full_name ?? null,
+    },
+  });
+
+  revalidatePath('/dashboard/admin/peserta');
+  revalidatePath('/dashboard/admin/pembayaran');
+  revalidatePath('/dashboard/admin/submission');
+  revalidatePath('/dashboard/admin/penilaian');
+  revalidatePath('/dashboard/admin');
+
+  return {
+    success: true,
+    message: `Peserta ${targetUser?.full_name || targetUser?.email || ''} berhasil dihapus.`,
+  };
 }
