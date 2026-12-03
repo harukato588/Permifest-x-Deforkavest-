@@ -62,8 +62,8 @@ export const GrantUserRoleSchema = z
     role: z.enum(['juri', 'panitia', 'super_admin']),
     competitionId: z.string().min(1).optional(),
   })
-  .refine((data) => data.role === 'super_admin' || Boolean(data.competitionId), {
-    message: 'Pilih lomba untuk peran juri atau panitia.',
+  .refine((data) => data.role !== 'juri' || Boolean(data.competitionId), {
+    message: 'Pilih lomba untuk peran juri.',
     path: ['competitionId'],
   })
   .refine((data) => data.role !== 'super_admin' || !data.competitionId, {
@@ -109,11 +109,10 @@ export const CreateUserAsAdminSchema = z
   })
   .refine(
     (data) =>
-      data.role === 'peserta' ||
-      data.role === 'super_admin' ||
+      data.role !== 'juri' ||
       Boolean(data.competitionId),
     {
-      message: 'Pilih lomba untuk peran juri atau panitia.',
+      message: 'Pilih lomba untuk peran juri.',
       path: ['competitionId'],
     },
   )
