@@ -156,72 +156,6 @@ ON CONFLICT (slug) DO UPDATE SET
   name = EXCLUDED.name,
   fee_idr = EXCLUDED.fee_idr;
 
--- 4. PES / eFootball (Esport, Individu)
-INSERT INTO public.competitions (
-  id, event_id, theme_id, slug, name, kind, participation,
-  description, fee_idr, quota, team_min, team_max, reserve_max,
-  requires_identity, registration_opens_at, registration_closes_at,
-  form_fields, submission_config, scoring_config, is_published
-)
-VALUES (
-  'c4444444-4444-4444-4444-444444444444',
-  '11111111-1111-1111-1111-111111111111',
-  '22222222-2222-2222-2222-222222222222',
-  'pes',
-  'eFootball (PES)',
-  'esport',
-  'individual',
-  'Turnamen eFootball / PES antar pelajar dan mahasiswa se-Indonesia.',
-  35000.00, -- [PLACEHOLDER]
-  64,
-  1, 1, 0,
-  FALSE,
-  '2026-11-01 00:00:00+00',
-  '2026-12-03 23:59:59+07',
-  '[
-    {"key": "nickname", "label": "Nickname Game", "type": "text", "required": true}
-  ]'::jsonb,
-  '{}'::jsonb,
-  '{}'::jsonb,
-  TRUE
-)
-ON CONFLICT (slug) DO UPDATE SET
-  name = EXCLUDED.name,
-  fee_idr = EXCLUDED.fee_idr;
-
--- 5. Mobile Legends (Esport, Tim)
-INSERT INTO public.competitions (
-  id, event_id, theme_id, slug, name, kind, participation,
-  description, fee_idr, quota, team_min, team_max, reserve_max,
-  requires_identity, registration_opens_at, registration_closes_at,
-  form_fields, submission_config, scoring_config, is_published
-)
-VALUES (
-  'c5555555-5555-5555-5555-555555555555',
-  '11111111-1111-1111-1111-111111111111',
-  '22222222-2222-2222-2222-222222222222',
-  'mobile-legends',
-  'Mobile Legends: Bang Bang',
-  'esport',
-  'team',
-  'Turnamen MLBB 5v5 dengan 1 pemain cadangan.',
-  100000.00, -- [PLACEHOLDER]
-  32,
-  5, 5, 1,
-  FALSE,
-  '2026-11-01 00:00:00+00',
-  '2026-12-03 23:59:59+07',
-  '[
-    {"key": "nama_tim", "label": "Nama Tim / Squad", "type": "text", "required": true}
-  ]'::jsonb,
-  '{}'::jsonb,
-  '{}'::jsonb,
-  TRUE
-)
-ON CONFLICT (slug) DO UPDATE SET
-  name = EXCLUDED.name,
-  fee_idr = EXCLUDED.fee_idr;
-
 -- ----------------------------------------------------------------------------
 -- 4. Stages for Competitions (Penyisihan & Final)
 -- ----------------------------------------------------------------------------
@@ -236,13 +170,7 @@ VALUES
   ('c2222222-2222-2222-2222-222222222222', 'final', 'Babak Final & Pitching', 2, '2026-12-21 00:00:00+00', '2026-12-25 23:59:59+00', '2026-12-28 23:59:59+00'),
   -- ITSA
   ('c3333333-3333-3333-3333-333333333333', 'penyisihan', 'Babak Penyisihan', 1, '2026-11-01 00:00:00+00', '2026-12-16 23:59:59+00', '2026-12-20 23:59:59+00'),
-  ('c3333333-3333-3333-3333-333333333333', 'final', 'Babak Final & Defense', 2, '2026-12-21 00:00:00+00', '2026-12-25 23:59:59+00', '2026-12-28 23:59:59+00'),
-  -- PES
-  ('c4444444-4444-4444-4444-444444444444', 'penyisihan', 'Group Stage', 1, '2026-12-20 00:00:00+00', NULL, '2026-12-22 23:59:59+00'),
-  ('c4444444-4444-4444-4444-444444444444', 'final', 'Playoff & Grand Final', 2, '2026-12-23 00:00:00+00', NULL, '2026-12-24 23:59:59+00'),
-  -- MLBB
-  ('c5555555-5555-5555-5555-555555555555', 'penyisihan', 'Kualifikasi Online', 1, '2026-12-20 00:00:00+00', NULL, '2026-12-22 23:59:59+00'),
-  ('c5555555-5555-5555-5555-555555555555', 'final', 'Main Event Playoff', 2, '2026-12-23 00:00:00+00', NULL, '2026-12-24 23:59:59+00')
+  ('c3333333-3333-3333-3333-333333333333', 'final', 'Babak Final & Defense', 2, '2026-12-21 00:00:00+00', '2026-12-25 23:59:59+00', '2026-12-28 23:59:59+00')
 ON CONFLICT (competition_id, position) DO NOTHING;
 
 -- ----------------------------------------------------------------------------
