@@ -79,7 +79,7 @@ export const MOCK_RUBRIC_CRITERIA: RubricCriteria[] = [
   { id: 'rubric-4', competition_id: 'comp-1', name: 'Format & Tata Bahasa', description: 'Struktur esai, sitasi akademik, dan kebakuan PUEBI', max_score: 100, weight: 0.15, sort_order: 4 },
 
   // UI/UX Criteria
-  { id: 'rubric-5', competition_id: 'comp-2', name: 'User Research & Problem Definition', description: 'Kejelasan persona dan problem statement keamanan siber', max_score: 100, weight: 0.25, sort_order: 1 },
+  { id: 'rubric-5', competition_id: 'comp-2', name: 'User Research & Problem Definition', description: 'Kejelasan persona dan problem statement sistem kampus cerdas (Smart Campus)', max_score: 100, weight: 0.25, sort_order: 1 },
   { id: 'rubric-6', competition_id: 'comp-2', name: 'Visual Design & Accessibility', description: 'Estetika, tipografi, kontras warna, WCAG compliance', max_score: 100, weight: 0.35, sort_order: 2 },
   { id: 'rubric-7', competition_id: 'comp-2', name: 'Interaktivitas & Prototype Flow', description: 'Prototipe fungsional dengan alur interaksi pengguna yang mulus dan intuitif', max_score: 100, weight: 0.25, sort_order: 3 },
   { id: 'rubric-8', competition_id: 'comp-2', name: 'Security Design Awareness', description: 'Fitur keamanan yang ramah pengguna (2FA, alert, dll)', max_score: 100, weight: 0.15, sort_order: 4 },

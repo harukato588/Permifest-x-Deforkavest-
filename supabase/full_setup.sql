@@ -1832,7 +1832,7 @@ ON CONFLICT DO NOTHING;
 -- Rubrik UI/UX
 INSERT INTO public.rubric_criteria (competition_id, name, description, max_score, weight, position)
 VALUES
-  ('c2222222-2222-2222-2222-222222222222', 'User Research & Problem Solving', 'Pemahaman terhadap kebutuhan pengguna aplikasi keamanan siber', 100, 30.00, 1),
+  ('c2222222-2222-2222-2222-222222222222', 'User Research & Problem Solving', 'Pemahaman terhadap kebutuhan sivitas akademika dan solusi digital sistem kampus cerdas (Smart Campus)', 100, 30.00, 1),
   ('c2222222-2222-2222-2222-222222222222', 'Visual Design & Usability', 'Keindahan visual, konsistensi design system, dan kemudahan navigasi', 100, 40.00, 2),
   ('c2222222-2222-2222-2222-222222222222', 'Inovasi Prototipe Interaktif', 'Kualitas interaksi mikro dan kelengkapan flow interaktif di Figma', 100, 30.00, 3)
 ON CONFLICT DO NOTHING;
