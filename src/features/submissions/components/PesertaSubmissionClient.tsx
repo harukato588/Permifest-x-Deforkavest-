@@ -487,13 +487,13 @@ export function PesertaSubmissionClient({ initialRegistrations, initialSubmissio
           {isFigmaRequired ? (
             <>
               <Input
-                label="Tautan Berkas Figma (Public Viewable)"
+                label="Tautan Karya / Prototipe (Public Viewable)"
                 type="url"
                 required
-                placeholder="https://www.figma.com/design/..."
+                placeholder="https://www.figma.com/... atau Google Drive / Canva / lainnya"
                 value={figmaLink}
                 onChange={(e) => setFigmaLink(e.target.value)}
-                helperText="Pastikan akses proyek Figma disetel ke 'Anyone with the link can view' dan gunakan domain figma.com."
+                helperText="Bisa menggunakan tautan Figma, Google Drive, Canva, atau platform lainnya (HTTPS). Pastikan akses disetel ke 'Anyone with the link can view'."
               />
 
               <div>

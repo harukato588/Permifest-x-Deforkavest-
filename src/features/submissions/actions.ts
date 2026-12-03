@@ -131,26 +131,16 @@ export async function submitWorkAction(raw: SubmitWorkInput): Promise<ActionResu
     }
 
     if (kind === 'link' && link_url) {
-      const { data: compInfo } = await admin
-        .from('competitions')
-        .select('slug, submission_config')
-        .eq('id', reg.competition_id)
-        .maybeSingle();
-
-      const linkType = (compInfo?.submission_config as { link_type?: string } | null)?.link_type;
-      if (compInfo?.slug === 'uiux' || linkType === 'figma') {
-        try {
-          const parsedUrl = new URL(link_url);
-          const host = parsedUrl.hostname.toLowerCase();
-          if (host !== 'figma.com' && !host.endsWith('.figma.com')) {
-            return {
-              success: false,
-              error: 'Tautan desain UI/UX wajib berasal dari domain figma.com.',
-            };
-          }
-        } catch {
-          return { success: false, error: 'Format tautan Figma tidak valid.' };
+      try {
+        const parsedUrl = new URL(link_url);
+        if (parsedUrl.protocol !== 'https:') {
+          return {
+            success: false,
+            error: 'Tautan karya wajib menggunakan protokol HTTPS yang aman.',
+          };
         }
+      } catch {
+        return { success: false, error: 'Format tautan karya tidak valid.' };
       }
     }
 
