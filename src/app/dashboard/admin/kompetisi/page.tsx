@@ -13,6 +13,7 @@ import { useAppStore } from '@/lib/store';
 import { formatCurrency } from '@/lib/utils';
 import { Competition, CompetitionCategory, CompetitionType, ParticipationType, RubricCriteria } from '@/lib/types';
 import {
+  deleteCompetitionAction,
   listAdminCompetitionsAction,
   setAllRegistrationClose2359Action,
   setCompetitionRegistrationAction,
@@ -341,8 +342,19 @@ export default function AdminKompetisiPage() {
 
   const handleDeleteConfirm = async () => {
     if (!deleteConfirmComp) return;
-    await deleteCompetition(deleteConfirmComp.id);
-    setAlertSuccess(`Kompetisi "${deleteConfirmComp.name}" telah berhasil dihapus.`);
+    const target = deleteConfirmComp;
+    setFormError(null);
+    if (liveCompetitions) {
+      const res = await deleteCompetitionAction(target.id);
+      if (!res.success) {
+        setFormError(res.error || 'Gagal menghapus kompetisi dari database.');
+        setDeleteConfirmComp(null);
+        return;
+      }
+      setLiveCompetitions((prev) => (prev ? prev.filter((c) => c.id !== target.id) : prev));
+    }
+    await deleteCompetition(target.id);
+    setAlertSuccess(`Kompetisi "${target.name}" telah berhasil dihapus.`);
     setDeleteConfirmComp(null);
   };
 
@@ -687,19 +699,25 @@ export default function AdminKompetisiPage() {
             <AlertDescription>{alertSuccess}</AlertDescription>
           </Alert>
         )}
+        {formError && !drawerOpen && (
+          <Alert variant="destructive" onClose={() => setFormError(null)}>
+            <AlertTitle>Gagal</AlertTitle>
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
+        )}
 
         {/* Tab Filter Kategori Bersih */}
         <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl bg-[var(--card)] border border-[var(--border)]">
           <div className="flex items-center gap-1 bg-[var(--accent)]/50 p-1 rounded-lg border border-[var(--border)]">
             {[
-              { id: 'all', label: `Semua Cabang (${competitions.length})` },
+              { id: 'all', label: `Semua Cabang (${displayCompetitions.length})` },
               {
                 id: 'academic',
-                label: `Akademik (${competitions.filter((c) => c.type === 'academic').length})`,
+                label: `Akademik (${displayCompetitions.filter((c) => c.type === 'academic').length})`,
               },
               {
                 id: 'non_academic',
-                label: `Non-Akademik (${competitions.filter((c) => c.type === 'non_academic').length})`,
+                label: `Non-Akademik (${displayCompetitions.filter((c) => c.type === 'non_academic').length})`,
               },
             ].map((tab) => (
               <button
