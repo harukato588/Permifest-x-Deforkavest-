@@ -438,3 +438,59 @@ export async function updateCompetitionSettingsAction(
     return { success: false, error: message };
   }
 }
+
+export async function setAllRegistrationClose2359Action(): Promise<ActionResponse<Competition[]>> {
+  try {
+    const user = await requirePermission('competitions.write');
+    const admin = createAdminClient();
+
+    const { data: rows, error: fetchError } = await admin
+      .from('competitions')
+      .select('id, slug, registration_closes_at');
+
+    if (fetchError) {
+      throw new Error(fetchError.message);
+    }
+
+    const updatedSlugs: string[] = [];
+    for (const row of rows ?? []) {
+      const baseDate = row.registration_closes_at ? new Date(row.registration_closes_at) : new Date();
+      const wibMs = baseDate.getTime() + 7 * 60 * 60 * 1000;
+      const wibDateStr = new Date(wibMs).toISOString().slice(0, 10);
+      const nextCloseIso = new Date(`${wibDateStr}T23:59:59+07:00`).toISOString();
+
+      const { error: updateError } = await admin
+        .from('competitions')
+        .update({ registration_closes_at: nextCloseIso })
+        .eq('id', row.id);
+
+      if (updateError) {
+        throw new Error(updateError.message);
+      }
+      updatedSlugs.push(String(row.slug));
+    }
+
+    await admin.from('audit_logs').insert({
+      actor_id: user.id,
+      actor_role: user.role,
+      action: 'competition.bulk_set_2359_wib',
+      entity_type: 'competition',
+      payload: { slugs: updatedSlugs },
+    });
+
+    const refreshed = await competitionRepository.getAll();
+
+    revalidatePath('/dashboard/admin/kompetisi');
+    revalidatePath('/dashboard/peserta/kompetisi');
+    revalidatePath('/kompetisi');
+    for (const slug of updatedSlugs) {
+      revalidatePath(`/kompetisi/${slug}`);
+    }
+    revalidatePath('/');
+
+    return { success: true, data: refreshed };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Gagal menyamakan batas pendaftaran ke 23:59 WIB.';
+    return { success: false, error: message };
+  }
+}

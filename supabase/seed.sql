@@ -77,7 +77,7 @@ VALUES (
   1, 2, 0,
   TRUE,
   '2026-11-01 00:00:00+00',
-  '2026-12-15 23:59:59+00',
+  '2026-12-03 23:59:59+07',
   '[
     {"key": "asal_instansi", "label": "Asal Sekolah / Kampus", "type": "text", "required": true},
     {"key": "judul_esai", "label": "Rencana Judul Esai", "type": "text", "required": true}
@@ -111,7 +111,7 @@ VALUES (
   1, 1, 0,
   TRUE,
   '2026-11-01 00:00:00+00',
-  '2026-12-15 23:59:59+00',
+  '2026-12-03 23:59:59+07',
   '[
     {"key": "portfolio_url", "label": "Tautan Portfolio (Opsional)", "type": "url", "required": false}
   ]'::jsonb,
@@ -144,7 +144,7 @@ VALUES (
   1, 1, 0,
   TRUE,
   '2026-11-01 00:00:00+00',
-  '2026-12-15 23:59:59+00',
+  '2026-12-03 23:59:59+07',
   '[
     {"key": "arsitektur_fokus", "label": "Fokus Domain Arsitektur", "type": "text", "required": true}
   ]'::jsonb,
@@ -177,7 +177,7 @@ VALUES (
   1, 1, 0,
   FALSE,
   '2026-11-01 00:00:00+00',
-  '2026-12-15 23:59:59+00',
+  '2026-12-03 23:59:59+07',
   '[
     {"key": "nickname", "label": "Nickname Game", "type": "text", "required": true}
   ]'::jsonb,
@@ -210,7 +210,7 @@ VALUES (
   5, 5, 1,
   FALSE,
   '2026-11-01 00:00:00+00',
-  '2026-12-15 23:59:59+00',
+  '2026-12-03 23:59:59+07',
   '[
     {"key": "nama_tim", "label": "Nama Tim / Squad", "type": "text", "required": true}
   ]'::jsonb,

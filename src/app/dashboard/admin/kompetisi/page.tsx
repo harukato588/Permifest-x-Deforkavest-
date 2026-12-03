@@ -14,6 +14,7 @@ import { formatCurrency } from '@/lib/utils';
 import { Competition, CompetitionCategory, CompetitionType, ParticipationType, RubricCriteria } from '@/lib/types';
 import {
   listAdminCompetitionsAction,
+  setAllRegistrationClose2359Action,
   setCompetitionRegistrationAction,
   togglePublishCompetitionAction,
   updateCompetitionSettingsAction,
@@ -26,6 +27,7 @@ import {
   EyeSlash,
   Lock,
   LockOpen,
+  Clock,
   ListNumbers,
   QrCode,
   Users,
@@ -369,6 +371,24 @@ export default function AdminKompetisiPage() {
     }
   };
 
+  const handleSetAll2359 = async () => {
+    setBusyCompId('all');
+    setFormError(null);
+    try {
+      const res = await setAllRegistrationClose2359Action();
+      if (!res.success) {
+        setFormError(res.error || 'Gagal menyamakan batas pendaftaran ke 23:59 WIB.');
+        return;
+      }
+      if (res.data) {
+        setLiveCompetitions(res.data);
+      }
+      setAlertSuccess('Semua batas pendaftaran cabang lomba telah diatur ke pukul 23:59 WIB.');
+    } finally {
+      setBusyCompId(null);
+    }
+  };
+
   const handleToggleRegistration = async (comp: Competition) => {
     const currentlyClosed = isRegistrationClosed(comp);
     setBusyCompId(comp.id);
@@ -639,14 +659,25 @@ export default function AdminKompetisiPage() {
       title="Manajemen Cabang Kompetisi"
       subtitle="Kelola parameter lomba, biaya registrasi, pembagian kuota, ketentuan berkas, dan rubrik penilaian melalui panel drawer."
       actions={
-        <Button
-          size="sm"
-          variant="primary"
-          leftIcon={<Plus className="w-4 h-4" weight="bold" />}
-          onClick={openCreateDrawer}
-        >
-          Tambah Lomba Baru
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            leftIcon={<Clock className="w-4 h-4" />}
+            onClick={handleSetAll2359}
+            disabled={busyCompId === 'all'}
+          >
+            {busyCompId === 'all' ? 'Menyimpan...' : 'Set Semua Batas 23:59 WIB'}
+          </Button>
+          <Button
+            size="sm"
+            variant="primary"
+            leftIcon={<Plus className="w-4 h-4" weight="bold" />}
+            onClick={openCreateDrawer}
+          >
+            Tambah Lomba Baru
+          </Button>
+        </div>
       }
     >
       <div className="space-y-6">
