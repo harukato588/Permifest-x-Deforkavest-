@@ -348,6 +348,22 @@ export async function setCompetitionRegistrationAction(
       throw new Error(error?.message || 'Kompetisi tidak ditemukan.');
     }
 
+    const isOpeningOrExtending =
+      mode === 'open_indefinite' ||
+      (mode === 'set_schedule' && (!nextCloseAt || new Date(nextCloseAt).getTime() > Date.now()));
+
+    if (isOpeningOrExtending) {
+      await admin
+        .from('stages')
+        .update({
+          submission_deadline: nextCloseAt,
+          ends_at: nextCloseAt,
+        })
+        .eq('competition_id', id)
+        .eq('position', 1)
+        .is('scores_locked_at', null);
+    }
+
     await admin.from('audit_logs').insert({
       actor_id: user.id,
       actor_role: user.role,
@@ -362,6 +378,7 @@ export async function setCompetitionRegistrationAction(
 
     revalidatePath('/dashboard/admin/kompetisi');
     revalidatePath('/dashboard/peserta/kompetisi');
+    revalidatePath('/dashboard/peserta/submission');
     revalidatePath('/kompetisi');
     revalidatePath(`/kompetisi/${updatedRow.slug}`);
     revalidatePath('/');
@@ -410,6 +427,19 @@ export async function updateCompetitionSettingsAction(
       throw new Error(error.message);
     }
 
+    const nextCloseAt = parsed.data.registration_close_at || null;
+    if (!nextCloseAt || new Date(nextCloseAt).getTime() > Date.now()) {
+      await admin
+        .from('stages')
+        .update({
+          submission_deadline: nextCloseAt,
+          ends_at: nextCloseAt,
+        })
+        .eq('competition_id', id)
+        .eq('position', 1)
+        .is('scores_locked_at', null);
+    }
+
     await admin.from('audit_logs').insert({
       actor_id: user.id,
       actor_role: user.role,
@@ -428,6 +458,7 @@ export async function updateCompetitionSettingsAction(
 
     revalidatePath('/dashboard/admin/kompetisi');
     revalidatePath('/dashboard/peserta/kompetisi');
+    revalidatePath('/dashboard/peserta/submission');
     revalidatePath('/kompetisi');
     revalidatePath(`/kompetisi/${parsed.data.slug}`);
     revalidatePath('/');
