@@ -50,7 +50,16 @@ export function AdminPenilaianClient({ initialData }: Props) {
   const submissions = initialData.submissions;
   const competitions = initialData.competitions;
   const [compFilter, setCompFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'unassigned' | 'in_progress' | 'submitted' | 'locked'>('all');
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | 'unassigned' | 'in_progress' | 'submitted' | 'locked' | 'published'
+  >('all');
+  const [sortBy, setSortBy] = useState<'latest' | 'score_desc' | 'score_asc'>('latest');
+
+  const publishedStageIds = new Set(
+    competitions.flatMap((c) =>
+      c.stages.filter((st) => Boolean(st.results_published_at)).map((st) => st.id)
+    )
+  );
 
   const [assignDrawerSub, setAssignDrawerSub] = useState<AdminJudgingSubmission | null>(() =>
     subIdParam ? initialData.submissions.find((s) => s.id === subIdParam) ?? null : null
@@ -92,7 +101,18 @@ export function AdminPenilaianClient({ initialData }: Props) {
     if (statusFilter === 'in_progress') return s.assignments.length > 0 && !allSubmitted && !isLocked;
     if (statusFilter === 'submitted') return allSubmitted && !isLocked;
     if (statusFilter === 'locked') return isLocked;
+    if (statusFilter === 'published') return publishedStageIds.has(s.stage_id);
     return true;
+  });
+
+  const sortedSubmissions = [...filteredSubmissions].sort((a, b) => {
+    if (sortBy === 'latest') return 0;
+    const scoreA = a.average_score;
+    const scoreB = b.average_score;
+    if (scoreA === null && scoreB === null) return 0;
+    if (scoreA === null) return 1;
+    if (scoreB === null) return -1;
+    return sortBy === 'score_desc' ? scoreB - scoreA : scoreA - scoreB;
   });
 
   const handleOpenFile = async (sub: AdminJudgingSubmission) => {
@@ -346,11 +366,18 @@ export function AdminPenilaianClient({ initialData }: Props) {
             { id: 'in_progress', label: 'Dalam Penilaian' },
             { id: 'submitted', label: 'Selesai Dinilai' },
             { id: 'locked', label: 'Terkunci' },
+            { id: 'published', label: 'Dirilis' },
           ].map((tab) => (
             <button
               key={tab.id}
               type="button"
-              onClick={() => setStatusFilter(tab.id as typeof statusFilter)}
+              onClick={() => {
+                const nextTab = tab.id as typeof statusFilter;
+                setStatusFilter(nextTab);
+                if (nextTab === 'published' || nextTab === 'locked') {
+                  setSortBy('score_desc');
+                }
+              }}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap min-h-[32px] ${statusFilter === tab.id
                   ? 'bg-card text-foreground shadow-xs border border-border'
                   : 'text-muted-foreground hover:text-foreground'
@@ -361,25 +388,40 @@ export function AdminPenilaianClient({ initialData }: Props) {
           ))}
         </div>
 
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-muted-foreground font-semibold shrink-0">Lomba:</span>
-          <select
-            value={compFilter}
-            onChange={(e) => setCompFilter(e.target.value)}
-            aria-label="Filter cabang lomba"
-            className="bg-card border border-border rounded-xl px-3 h-9 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-          >
-            <option value="all">Semua Cabang Akademik</option>
-            {competitions.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground font-semibold shrink-0">Urutkan:</span>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+              aria-label="Urutkan daftar nilai"
+              className="bg-card border border-border rounded-xl px-3 h-9 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            >
+              <option value="latest">Terbaru</option>
+              <option value="score_desc">Nilai Tertinggi → Terendah</option>
+              <option value="score_asc">Nilai Terendah → Tertinggi</option>
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground font-semibold shrink-0">Lomba:</span>
+            <select
+              value={compFilter}
+              onChange={(e) => setCompFilter(e.target.value)}
+              aria-label="Filter cabang lomba"
+              className="bg-card border border-border rounded-xl px-3 h-9 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            >
+              <option value="all">Semua Cabang Akademik</option>
+              {competitions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
-      {filteredSubmissions.length === 0 ? (
+      {sortedSubmissions.length === 0 ? (
         <EmptyState
           icon={<ClipboardText className="w-7 h-7 text-primary" weight="duotone" />}
           title="Belum Ada Karya yang Masuk"
@@ -387,7 +429,7 @@ export function AdminPenilaianClient({ initialData }: Props) {
         />
       ) : (
         <div className="space-y-4">
-          {filteredSubmissions.map((sub, idx) => {
+          {sortedSubmissions.map((sub, idx) => {
             const isLocked = Boolean(sub.stage_scores_locked_at);
 
             return (
