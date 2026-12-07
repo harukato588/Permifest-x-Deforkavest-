@@ -261,29 +261,29 @@ export async function confirmKtmUploadAction(rawInput: unknown) {
   const now = new Date().toISOString();
   const result = current
     ? await admin
-        .from('identity_verifications')
-        .update({
-          storage_path: parsed.data.storagePath,
-          status: 'pending',
-          reviewed_by: null,
-          reviewed_at: null,
-          note: null,
-          updated_at: now,
-        })
-        .eq('id', current.id)
-        .eq('user_id', user.id)
-        .select('id')
-        .maybeSingle()
+      .from('identity_verifications')
+      .update({
+        storage_path: parsed.data.storagePath,
+        status: 'pending',
+        reviewed_by: null,
+        reviewed_at: null,
+        note: null,
+        updated_at: now,
+      })
+      .eq('id', current.id)
+      .eq('user_id', user.id)
+      .select('id')
+      .maybeSingle()
     : await admin
-        .from('identity_verifications')
-        .insert({
-          user_id: user.id,
-          document_type: 'ktm',
-          storage_path: parsed.data.storagePath,
-          status: 'pending',
-        })
-        .select('id')
-        .maybeSingle();
+      .from('identity_verifications')
+      .insert({
+        user_id: user.id,
+        document_type: 'ktm',
+        storage_path: parsed.data.storagePath,
+        status: 'pending',
+      })
+      .select('id')
+      .maybeSingle();
 
   if (result.error || !result.data) {
     return { success: false, error: 'KTM gagal disimpan. Coba muat ulang halaman lalu unggah lagi.' };
